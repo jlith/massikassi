@@ -6,7 +6,5 @@ coverage/
 
 # Azure Functions local settings (may contain secrets)
 api/local.settings.json
-# Cosmos DB emulator data
-.cosmos-data/
 # SWA CLI
 .swa/
