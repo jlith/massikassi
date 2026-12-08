@@ -1,0 +1,124 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import type { MassikassiEvent, Payment } from "../../../shared/src/event";
+import { settle } from "../../../shared/src/event";
+import { api, ApiError } from "../api";
+import { BalancesView } from "../components/BalancesView";
+import { EventHeader } from "../components/EventHeader";
+import { ExpenseList } from "../components/ExpenseList";
+import { ExpenseSheet } from "../components/ExpenseSheet";
+import { PeopleView } from "../components/PeopleView";
+import { Toast } from "../components/Toast";
+import { rememberEvent } from "../recent";
+import { NotFound } from "./NotFound";
+
+type Tab = "expenses" | "balances" | "people";
+const TABS: Array<[Tab, string]> = [
+  ["expenses", "Expenses"],
+  ["balances", "Balances"],
+  ["people", "People"],
+];
+
+/**
+ * Runs an API call that returns the updated event. Resolves to true on success.
+ * Errors go to onError when given (e.g. to show them inside a dialog), otherwise to a toast.
+ */
+export type Mutate = (call: () => Promise<MassikassiEvent>, onError?: (message: string) => void) => Promise<boolean>;
+
+export function EventPage({ code }: { code: string }) {
+  const [event, setEvent] = useState<MassikassiEvent>();
+  const [loadError, setLoadError] = useState<ApiError>();
+  const [toast, setToast] = useState<string>();
+  const [tab, setTab] = useState<Tab>("expenses");
+  // undefined = closed, null = new expense, Payment = editing
+  const [editing, setEditing] = useState<Payment | null>();
+
+  const load = useCallback(async () => {
+    try {
+      const loaded = await api.getEvent(code);
+      setEvent(loaded);
+      setLoadError(undefined);
+      rememberEvent(loaded.id, loaded.name);
+    } catch (e) {
+      setLoadError(e as ApiError);
+    }
+  }, [code]);
+
+  useEffect(() => {
+    load();
+    // Pick up changes made by others when coming back to the tab.
+    const onVisible = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [load]);
+
+  const mutate: Mutate = useCallback(async (call, onError = setToast) => {
+    try {
+      const updated = await call();
+      setEvent(updated);
+      rememberEvent(updated.id, updated.name);
+      return true;
+    } catch (e) {
+      onError((e as Error).message);
+      return false;
+    }
+  }, []);
+
+  const resolution = useMemo(() => (event ? settle(event) : undefined), [event]);
+
+  if (loadError?.status === 404) {
+    return <NotFound message="There's no event at this link. Check that you copied the whole link." />;
+  }
+  if (!event || !resolution) {
+    return (
+      <div className="page center">
+        {loadError ? (
+          <>
+            <p className="error">{loadError.message}</p>
+            <button className="button" onClick={load}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="muted">Loading…</p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="page event">
+      <EventHeader event={event} mutate={mutate} onToast={setToast} />
+
+      <nav className="tabs" role="tablist">
+        {TABS.map(([id, label]) => (
+          <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </nav>
+
+      <div className="event-grid">
+        <section className="panel expenses" data-active={tab === "expenses"} aria-label="Expenses">
+          <ExpenseList event={event} total={resolution.total} onOpen={setEditing} onAdd={() => setEditing(null)} />
+        </section>
+        <aside className="side">
+          <section className="panel" data-active={tab === "balances"} aria-label="Balances">
+            <BalancesView event={event} resolution={resolution} />
+          </section>
+          <section className="panel" data-active={tab === "people"} aria-label="People">
+            <PeopleView event={event} resolution={resolution} mutate={mutate} />
+          </section>
+        </aside>
+      </div>
+
+      <button className="fab button primary" onClick={() => setEditing(null)}>
+        <span aria-hidden="true">＋</span> Add expense
+      </button>
+
+      {editing !== undefined && (
+        <ExpenseSheet event={event} payment={editing} mutate={mutate} onClose={() => setEditing(undefined)} />
+      )}
+      {toast && <Toast message={toast} onDone={() => setToast(undefined)} />}
+    </div>
+  );
+}

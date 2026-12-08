@@ -1,0 +1,87 @@
+import { useState, type FormEvent } from "react";
+import { LIMITS, type MassikassiEvent } from "../../../shared/src/event";
+import { api } from "../api";
+import { formatDate } from "../format";
+import type { Mutate } from "../pages/EventPage";
+import { Logo } from "./Logo";
+
+export function EventHeader({
+  event,
+  mutate,
+  onToast,
+}: {
+  event: MassikassiEvent;
+  mutate: Mutate;
+  onToast: (message: string) => void;
+}) {
+  const [renaming, setRenaming] = useState(false);
+  const [name, setName] = useState(event.name);
+
+  async function share() {
+    const url = window.location.href;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: event.name, text: `Join "${event.name}" on Massikassi`, url });
+        return;
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      onToast("Link copied. Anyone with the link can see and edit this event.");
+    } catch {
+      window.prompt("Copy this link:", url);
+    }
+  }
+
+  async function rename(e: FormEvent) {
+    e.preventDefault();
+    if (await mutate(() => api.renameEvent(event.id, name))) setRenaming(false);
+  }
+
+  return (
+    <header className="event-header">
+      <div className="topbar">
+        <Logo small />
+        <button className="button small" onClick={share}>
+          Share link
+        </button>
+      </div>
+      {renaming ? (
+        <form className="rename" onSubmit={rename}>
+          <input
+            aria-label="Event name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={LIMITS.eventName}
+            required
+            autoFocus
+          />
+          <button className="button primary small">Save</button>
+          <button type="button" className="button small ghost" onClick={() => setRenaming(false)}>
+            Cancel
+          </button>
+        </form>
+      ) : (
+        <h1>
+          {event.name}{" "}
+          <button
+            className="icon-button"
+            aria-label="Rename event"
+            title="Rename event"
+            onClick={() => {
+              setName(event.name);
+              setRenaming(true);
+            }}
+          >
+            ✎
+          </button>
+        </h1>
+      )}
+      <p className="muted small-text">
+        Created by {event.createdBy} on {formatDate(event.created)}
+      </p>
+    </header>
+  );
+}

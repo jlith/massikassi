@@ -4,3 +4,6 @@ tsconfig.json
 local.settings.json
 local.settings.example.json
 *.map
+scripts
+dist-dev
+.env
