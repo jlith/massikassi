@@ -4,7 +4,7 @@
  *   docker compose up -d cosmos
  *   COSMOS_ENDPOINT=http://localhost:8081 npm test
  */
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { addParticipant, createEvent } from "../src/domain";
 import { CosmosEventStore } from "../src/store";
 
@@ -12,12 +12,15 @@ const endpoint = process.env.COSMOS_ENDPOINT;
 const EMULATOR_KEY = "C2y6yDjf5/R+ob0N8A7Cgv30VRDJIWEHLM+4QDU5DE2nQ9nDuVTqobD4b8mGGyPMbIZnqyMsEcaGQy67XIw/Jw==";
 
 describe.skipIf(!endpoint)("CosmosEventStore", () => {
-  const store = new CosmosEventStore({
-    endpoint: endpoint!,
-    key: process.env.COSMOS_KEY ?? EMULATOR_KEY,
-    database: "massikassi-test",
-    container: "events",
-    createIfMissing: true,
+  let store: CosmosEventStore;
+  beforeAll(() => {
+    store = new CosmosEventStore({
+      endpoint: endpoint!,
+      key: process.env.COSMOS_KEY ?? EMULATOR_KEY,
+      database: "massikassi-test",
+      container: "events",
+      createIfMissing: true,
+    });
   });
 
   it("creates, reads and updates one document per event", async () => {

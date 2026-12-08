@@ -11,9 +11,11 @@
  * the order of the "who owes whom" lines. shared/test/legacyParity.test.ts
  * runs the original JavaScript side by side with this module to prove it.
  *
- * Known quirks are pinned on purpose (see shared/test/costSharing.test.ts):
- *  - The amount is converted to cents with parseInt(amount * 100), which
- *    truncates, so for example 19.99 is divided as 1998 cents.
+ * Approved changes from the legacy behaviour:
+ *  - 2026-12-08: the amount is converted to cents with Math.round instead of
+ *    parseInt (truncation), so 19.99 is divided as 1999 cents, not 1998.
+ *
+ * Behaviour pinned on purpose (see shared/test/costSharing.test.ts):
  *  - Leftover cents go to the first participants in list order.
  */
 
@@ -86,8 +88,9 @@ function divideFairly(dues: DueInput[], amount: number): Due[] {
  * dues). Returns the sharers first, then the payers, like the legacy code.
  */
 export function dividePayment(payment: { amount: number | string; dues: ReadonlyArray<DueInput> }): Due[] {
-  // Same conversion as legacy: parseInt((payment.amount * 100), 10)
-  const amount = parseInt(String((payment.amount as number) * 100), 10);
+  // Legacy used parseInt((payment.amount * 100), 10), which truncated e.g.
+  // 19.99 * 100 = 1998.9999999999998 to 1998. Rounding approved 2026-12-08.
+  const amount = Math.round(Number(payment.amount) * 100);
   const payers = divideFairly(
     payment.dues.filter((due) => due.payer === true),
     amount,

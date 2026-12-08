@@ -53,6 +53,15 @@ function outcome<T>(fn: () => T): { ok: true; value: T } | { ok: false; error: s
   }
 }
 
+/**
+ * The one approved change: amounts are rounded to cents instead of truncated.
+ * Giving legacy the amount as (cents + 0.5) / 100 makes its parseInt land on
+ * exactly those cents, so everything else is still compared like for like.
+ */
+function legacyAmount<T extends { amount: string }>(payload: T): T {
+  return { ...payload, amount: String((Math.round(Number(payload.amount) * 100) + 0.5) / 100) };
+}
+
 describe("legacy parity", () => {
   it("dividePayment matches the legacy implementation", () => {
     const rnd = mulberry32(1);
@@ -60,7 +69,7 @@ describe("legacy parity", () => {
       const count = 1 + Math.floor(rnd() * NAMES.length);
       const people = NAMES.slice(0, count).map((name, idx) => ({ id: String(idx + 1), name, payer: false }));
       const payload = randomPayload(rnd, people);
-      expect(dividePayment(payload)).toStrictEqual(legacyDb.dividePayment(payload));
+      expect(dividePayment(payload)).toStrictEqual(legacyDb.dividePayment(legacyAmount(payload)));
     }
   });
 
@@ -74,7 +83,7 @@ describe("legacy parity", () => {
       const paymentCount = Math.floor(rnd() * 15);
       const payments = Array.from({ length: paymentCount }, () => {
         const payload = randomPayload(rnd, people);
-        return { amount: payload.amount, sharers: legacyDb.dividePayment(payload) };
+        return { amount: payload.amount, sharers: legacyDb.dividePayment(legacyAmount(payload)) };
       });
       // What the legacy client got back from Postgres numeric(10,2) columns.
       const fromDb = payments.map((p) => ({

@@ -76,20 +76,27 @@ describe("dividePayment", () => {
     ]);
   });
 
-  // Legacy quirk, pinned on purpose: parseInt(amount * 100) truncates
-  // floating point results, so some amounts lose a cent before division.
-  it("legacy quirk: 19.99 is divided as 19.98", () => {
-    const dues = dividePayment({ amount: "19.99", dues: [payer("A"), sharer("B")] });
-    expect(amounts(dues)).toEqual([
-      ["B", "shares", -19.98],
-      ["A", "paid", 19.98],
-    ]);
-    expect(resolve([{ amount: "19.99", sharers: dues }]).total).toBe(19.99);
-  });
+  // Approved change 2026-12-08: legacy truncated with parseInt(amount * 100),
+  // which split 19.99 as 19.98. Amounts are now rounded to whole cents.
+  it.each(["19.99", "16.67", "0.29", "1.15", "4.35", "8.2", "0.07", "62.40"])(
+    "divides %s in full, without losing a cent",
+    (amount) => {
+      const dues = dividePayment({ amount, dues: [payer("A"), sharer("B")] });
+      expect(amounts(dues)).toEqual([
+        ["B", "shares", -Number(amount)],
+        ["A", "paid", Number(amount)],
+      ]);
+    },
+  );
 
-  it("legacy quirk: 16.67 is divided as 16.67 (no truncation for this one)", () => {
-    const dues = dividePayment({ amount: "16.67", dues: [payer("A"), sharer("B")] });
-    expect(dues[0].amount).toBe(-16.67);
+  it("19.99 between three people is 6.67 + 6.66 + 6.66", () => {
+    const dues = dividePayment({ amount: "19.99", dues: [payer("A"), sharer("A"), sharer("B"), sharer("C")] });
+    expect(amounts(dues)).toEqual([
+      ["A", "shares", -6.67],
+      ["B", "shares", -6.66],
+      ["C", "shares", -6.66],
+      ["A", "paid", 19.99],
+    ]);
   });
 
   it("returns -0 for a sharer whose share is zero cents", () => {

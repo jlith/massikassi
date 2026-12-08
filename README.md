@@ -79,11 +79,15 @@ The way payments are divided and debts are settled has been fine-tuned over time
 
 - [`shared/src/costSharing.ts`](shared/src/costSharing.ts) is a line-by-line port of `dividePayment` from `legacy/server/db.js` and `resolve` from `legacy/public/js/utils.js`.
 - [`shared/test/legacyParity.test.ts`](shared/test/legacyParity.test.ts) runs the original legacy JavaScript, unmodified, side by side with the port on tens of thousands of generated events and requires identical results.
-- [`shared/test/costSharing.test.ts`](shared/test/costSharing.test.ts) pins concrete examples, including known quirks of the legacy behaviour.
+- [`shared/test/costSharing.test.ts`](shared/test/costSharing.test.ts) pins concrete examples.
+
+Approved changes from the legacy behaviour:
+
+- **2026-12-08:** amounts are rounded to whole cents instead of truncated. The old code split 19.99 as 19.98, because 19.99 × 100 is 1998.9999… in floating point.
 
 How it works:
 
-1. **Dividing a payment.** The amount is converted to cents and divided evenly between the payers (each gets a positive due) and between the people sharing it (each gets a negative due). Leftover cents go one at a time to the first people in the event's participant order.
+1. **Dividing a payment.** The amount is rounded to whole cents and divided evenly between the payers (each gets a positive due) and between the people sharing it (each gets a negative due). Leftover cents go one at a time to the first people in the event's participant order.
 2. **Settling up.** All dues are added up per person. Then the person who owes the most pays the person who is owed the most, and so on, until everyone is even.
 
 ## How it's built
