@@ -1,8 +1,8 @@
-import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [react()],
+  // Vite compiles TSX itself (tsconfig "jsx": "react-jsx"), so the React plugin isn't needed.
+  // Without it, edits reload the page instead of hot-swapping components.
   server: {
     port: 5173,
     strictPort: true,

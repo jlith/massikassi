@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { divideAmong, LIMITS, type MassikassiEvent, type Payment } from "../../../shared/src/event";
+import { divideAmong, LIMITS, parseAmountInput, type MassikassiEvent, type Payment } from "../../../shared/src/event";
 import { api, type PaymentInput } from "../api";
-import { formatMoney, fromDateInput, toDateInput } from "../format";
+import { decimalSeparator, formatAmountInput, formatMoney, fromDateInput, toDateInput } from "../format";
 import type { Mutate } from "../pages/EventPage";
 
-const AMOUNT = /^\d+([.,]\d{1,2})?$/;
 const payerKey = (code: string) => `massikassi.payer.${code}`;
 
 function PersonToggle({
@@ -44,7 +43,7 @@ export function ExpenseSheet({
   const everyone = people.map((p) => p.id);
 
   const [description, setDescription] = useState(payment?.description ?? "");
-  const [amount, setAmount] = useState(payment ? String(payment.amount) : "");
+  const [amount, setAmount] = useState(payment ? formatAmountInput(payment.amount) : "");
   const [base] = useState(() => payment?.created ?? new Date().toISOString());
   const [created, setCreated] = useState(toDateInput(base));
   const [payerIds, setPayerIds] = useState<string[]>(() => {
@@ -66,19 +65,20 @@ export function ExpenseSheet({
     on ? everyone.filter((p) => p === id || list.includes(p)) : list.filter((p) => p !== id);
 
   // Live preview, using exactly the same division the server stores.
-  const validAmount = AMOUNT.test(amount.trim()) && Number(amount.replace(",", ".")) > 0;
+  const parsedAmount = parseAmountInput(amount);
+  const validAmount = parsedAmount !== undefined;
   const preview = useMemo(() => {
-    if (!validAmount || payerIds.length === 0 || sharerIds.length === 0) return undefined;
-    const dues = divideAmong(people, Number(amount.trim().replace(",", ".")), payerIds, sharerIds);
+    if (parsedAmount === undefined || payerIds.length === 0 || sharerIds.length === 0) return undefined;
+    const dues = divideAmong(people, parsedAmount, payerIds, sharerIds);
     return {
       paid: new Map(dues.filter((d) => d.payer).map((d) => [d.participantId, d.amount])),
       share: new Map(dues.filter((d) => !d.payer).map((d) => [d.participantId, d.amount])),
     };
-  }, [validAmount, amount, people, payerIds, sharerIds]);
+  }, [parsedAmount, people, payerIds, sharerIds]);
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (!validAmount) return setError("Enter the amount as a number, e.g. 12.50");
+    if (!validAmount) return setError(`Enter the amount as a number, e.g. 12${decimalSeparator}50`);
     if (payerIds.length === 0) return setError("Pick who paid");
     if (sharerIds.length === 0) return setError("Pick who the expense is shared by");
     setBusy(true);
@@ -139,7 +139,7 @@ export function ExpenseSheet({
               inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder="0.00"
+              placeholder={`0${decimalSeparator}00`}
               required
             />
           </label>

@@ -1,9 +1,9 @@
-src
-test
-tsconfig.json
-local.settings.json
-local.settings.example.json
+/src
+/test
+/scripts
+/tsconfig.json
+/tsconfig.build.json
+/local.settings.json
+/local.settings.example.json
+/dist/api/scripts
 *.map
-scripts
-dist-dev
-.env

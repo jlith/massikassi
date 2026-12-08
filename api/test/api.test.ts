@@ -93,7 +93,13 @@ describe("events API", () => {
     expect((await pay({ ...ok, payerIds: [] })).status).toBe(400);
     expect((await pay({ ...ok, sharerIds: ["nope"] })).status).toBe(400);
     expect((await pay({ ...ok, description: " " })).status).toBe(400);
+    expect((await pay({ ...ok, amount: "0" })).status).toBe(400);
+    expect((await pay({ ...ok, amount: "1,234.50" })).status).toBe(400);
     expect((await pay(ok)).status).toBe(200);
+    for (const [typed, stored] of [["12,5", 12.5], ["1 234,50", 1234.5], ["1\u00a0234.5", 1234.5], [7, 7]] as const) {
+      const res = await pay({ ...ok, amount: typed });
+      expect(res.body.payments.at(-1).amount).toBe(stored);
+    }
 
     expect((await call("POST", `events/${event.id}/participants`, { name: "Matti" })).status).toBe(409);
     expect((await call("POST", `events/${event.id}/participants`, { name: "constructor" })).status).toBe(400);

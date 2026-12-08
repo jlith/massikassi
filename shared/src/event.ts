@@ -47,6 +47,21 @@ export const LIMITS = {
   maxPayments: 2000,
 } as const;
 
+/**
+ * Reads an amount typed with either decimal separator: "12.50", "12,50",
+ * "1 234,5". Returns the amount in currency units, or undefined if it isn't
+ * a positive number with at most two decimals. Thousands separators other
+ * than spaces are not accepted, because "1,234" would be ambiguous.
+ */
+export function parseAmountInput(input: unknown): number | undefined {
+  if (typeof input === "number") input = String(input);
+  if (typeof input !== "string") return undefined;
+  const raw = input.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return undefined;
+  const amount = Number(raw);
+  return amount > 0 ? amount : undefined;
+}
+
 /** Payments newest first, as the legacy API returned them (ORDER BY created DESC). */
 export function paymentsNewestFirst(payments: ReadonlyArray<Payment>): Payment[] {
   return [...payments].sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0));

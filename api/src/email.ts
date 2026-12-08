@@ -1,32 +1,17 @@
-import { EmailClient } from "@azure/communication-email";
-
 export interface EmailMessage {
   to: string;
   subject: string;
   text: string;
 }
 
-export type SendEmail = (message: EmailMessage, log: (msg: string) => void) => Promise<void>;
-
 /**
- * Sends through Azure Communication Services when ACS_CONNECTION_STRING and
- * EMAIL_SENDER are set. Otherwise the email is only written to the log,
- * which is the normal setup for local development.
+ * Local development: emails are written to the log, not sent.
+ * When the app is deployed, this is where Azure Communication Services Email
+ * gets plugged in (ACS_CONNECTION_STRING and EMAIL_SENDER settings).
  */
-export const sendEmail: SendEmail = async (message, log) => {
-  const connectionString = process.env.ACS_CONNECTION_STRING;
-  const sender = process.env.EMAIL_SENDER;
-  if (!connectionString || !sender) {
-    log(`[email not configured, not sent] to=${message.to} subject=${JSON.stringify(message.subject)}\n${message.text}`);
-    return;
-  }
-  const client = new EmailClient(connectionString);
-  await client.beginSend({
-    senderAddress: sender,
-    content: { subject: message.subject, plainText: message.text },
-    recipients: { to: [{ address: message.to }] },
-  });
-};
+export async function sendEmail(message: EmailMessage, log: (msg: string) => void): Promise<void> {
+  log(`[email not sent: email is not set up yet] to=${message.to} subject=${JSON.stringify(message.subject)}\n${message.text}`);
+}
 
 export function inviteEmail(to: string, eventName: string, link: string): EmailMessage {
   return {

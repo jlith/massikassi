@@ -8,6 +8,8 @@ import { createServer } from "node:http";
 import { routes } from "../src/functions";
 
 const port = Number(process.env.API_PORT ?? 7071);
+// No Docker needed: keep data in memory unless told otherwise (e.g. STORAGE=cosmos).
+process.env.STORAGE ??= "memory";
 
 const compiled = routes.map((r) => {
   const names: string[] = [];

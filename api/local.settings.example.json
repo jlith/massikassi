@@ -11,8 +11,6 @@
     "COSMOS_CONTAINER": "events",
     "COSMOS_CREATE_IF_MISSING": "true",
 
-    "ACS_CONNECTION_STRING": "",
-    "EMAIL_SENDER": "",
-    "APP_BASE_URL": "http://localhost:4280"
+    "APP_BASE_URL": "http://localhost:5173"
   }
 }

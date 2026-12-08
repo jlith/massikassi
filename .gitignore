@@ -8,5 +8,4 @@ coverage/
 api/local.settings.json
 # SWA CLI
 .swa/
-dist-dev/
 .env

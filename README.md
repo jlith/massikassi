@@ -9,7 +9,7 @@ This is a rebuild of the original massikassi app (kept for reference in [`legacy
 | Web app | React 19 + TypeScript + Vite (`web/`) | Static Web Apps, Free plan |
 | API | Azure Functions, Node.js 22, TypeScript (`api/`) | Managed functions in the same Static Web App |
 | Database | Azure Cosmos DB for NoSQL, one document per event | Cosmos DB free tier |
-| Email | Azure Communication Services (optional) | ACS Email |
+| Email | Not sent yet: written to the API log | Azure Communication Services Email |
 | Cost-sharing logic | Shared TypeScript module (`shared/`) | Used by both the API and the web app |
 
 ## Run it locally
@@ -22,8 +22,6 @@ This is a rebuild of the original massikassi app (kept for reference in [`legacy
   - macOS: `brew tap azure/functions && brew install azure-functions-core-tools@4`
   - Windows: `winget install Microsoft.Azure.FunctionsCoreTools`
   - Any OS: `npm install -g azure-functions-core-tools@4`
-
-The Static Web Apps CLI is installed with the project, so you don't need to install it globally.
 
 ### First time
 
@@ -44,14 +42,13 @@ npm run cosmos   # if the emulator isn't already running
 npm run dev
 ```
 
-Then open **<http://localhost:4280>**.
+Then open **<http://localhost:5173>**.
 
-`npm run dev` starts four things side by side:
+`npm run dev` starts three things side by side:
 
-- esbuild, which rebuilds the API into `api/dist` when you change it
+- the TypeScript compiler in watch mode, which rebuilds the API into `api/dist` when you change it
 - the Functions host (`func start`) on port 7071
-- the Vite dev server on port 5173, with hot reload
-- the Static Web Apps CLI on port 4280, which serves both under one address, the same way Azure will
+- the Vite dev server on port 5173, which serves the web app and forwards `/api` calls to the Functions host
 
 Stop everything with Ctrl+C. Stop the emulator with `docker compose stop`. Your data is kept in a Docker volume between restarts, and `docker compose down -v` deletes it.
 
@@ -60,10 +57,14 @@ Stop everything with Ctrl+C. Stop the emulator with `docker compose stop`. Your 
 To try the app quickly, run the API on a small stand-in for the Functions host that keeps data in memory:
 
 ```bash
-STORAGE=memory npm run dev:lite      # macOS / Linux
+npm run dev:lite
 ```
 
-On Windows PowerShell, run `$env:STORAGE="memory"; npm run dev:lite`. Then open <http://localhost:5173>. Data is lost when you stop it.
+Then open <http://localhost:5173>. Data is lost when you stop it.
+
+### Optional: the Static Web Apps emulator
+
+Azure Static Web Apps serves the web app and the API under one address. To try that routing locally, keep `npm run dev` running and run `npm run dev:swa` in a second terminal, then open <http://localhost:4280>. It downloads the SWA CLI on first use. The SWA CLI isn't a project dependency, because it pulls in hundreds of packages, some of them deprecated.
 
 ## Tests
 
@@ -133,5 +134,36 @@ All routes are under `/api` and return the whole updated event as JSON.
 | `COSMOS_ENDPOINT`, `COSMOS_KEY` | Cosmos DB account |
 | `COSMOS_DATABASE`, `COSMOS_CONTAINER` | Defaults `massikassi` and `events` |
 | `COSMOS_CREATE_IF_MISSING` | `true` creates the database and container on first use (for local development) |
-| `ACS_CONNECTION_STRING`, `EMAIL_SENDER` | Azure Communication Services Email. If they are empty, emails are written to the API log instead of being sent |
 | `APP_BASE_URL` | Base address used in links in emails |
+
+## Dependencies
+
+The project keeps its packages to a minimum. These are the direct dependencies and why each one is there.
+
+**Web app (`web/`)**
+
+| Package | Why |
+| --- | --- |
+| `react`, `react-dom` | The UI framework we agreed on. |
+| `vite` | Dev server and production build. It compiles TypeScript and JSX itself, so no React plugin is needed. |
+| `typescript`, `@types/react`, `@types/react-dom` | Type checking only. Not shipped to the browser. |
+
+There is no router, UI kit or state library. The app has two pages, and plain React and CSS cover it.
+
+**API (`api/`)**
+
+| Package | Why |
+| --- | --- |
+| `@azure/functions` | Required to write Azure Functions in Node.js. |
+| `@azure/cosmos` | The official Cosmos DB client. It handles authentication, retries and ETag concurrency. |
+| `typescript`, `@types/node` | Compiles the API, including the shared cost-sharing code, into `api/dist`. Azure builds it with the same command. |
+
+**Repository root (tests and tooling only)**
+
+| Package | Why |
+| --- | --- |
+| `vitest` | Runs the TypeScript tests. |
+| `underscore` | Used only by the test that runs the original legacy code, which needs it. |
+| `typescript`, `@types/node` | Type checking for `shared/` and the tests. |
+
+Azure Functions Core Tools and Docker are installed on the machine, not through npm.

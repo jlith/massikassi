@@ -3,13 +3,21 @@
  * legacy/public/js/utils.js, unmodified) side by side with the TypeScript
  * port on thousands of generated events, and requires identical results.
  */
-import { createRequire } from "node:module";
+import Module, { createRequire } from "node:module";
 import { describe, expect, it } from "vitest";
 import { dividePayment, resolve, type DueInput } from "../src/costSharing";
+
+// legacy/server/db.js requires "pg" at the top but the functions under test
+// never touch the database, so an empty stand-in saves installing a driver.
+const originalRequire = Module.prototype.require;
+Module.prototype.require = function (this: NodeJS.Module, id: string) {
+  return id === "pg" ? {} : originalRequire.call(this, id);
+} as typeof originalRequire;
 
 const require = createRequire(import.meta.url);
 const legacyDb = require("../../legacy/server/db.js");
 const legacyUtils = require("../../legacy/public/js/utils.js");
+Module.prototype.require = originalRequire;
 
 // Small deterministic PRNG so failures are reproducible.
 function mulberry32(seed: number) {

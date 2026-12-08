@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { isReservedName } from "../../shared/src/costSharing";
-import { divideAmong, LIMITS, type MassikassiEvent, type Payment } from "../../shared/src/event";
+import { divideAmong, LIMITS, parseAmountInput, type MassikassiEvent, type Payment } from "../../shared/src/event";
 
 export class HttpError extends Error {
   constructor(
@@ -41,10 +41,8 @@ function participantName(body: Body, field: string, event?: MassikassiEvent, exc
 
 /** Parses an amount like 12, "12.5" or "12,50". At most two decimals. */
 export function parseAmount(value: unknown): number {
-  const raw = typeof value === "number" ? String(value) : typeof value === "string" ? value.trim().replace(",", ".") : "";
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) throw bad("Amount must be a number with at most two decimals");
-  const amount = Number(raw);
-  if (amount <= 0) throw bad("Amount must be more than zero");
+  const amount = parseAmountInput(value);
+  if (amount === undefined) throw bad("Amount must be a number above zero with at most two decimals");
   if (amount > LIMITS.maxAmount) throw bad("Amount is too large");
   return amount;
 }

@@ -322,9 +322,10 @@ fieldset {
   margin-left: auto;
 }
 
+/* Bottom left: easy to reach with the thumb */
 .fab {
   position: fixed;
-  right: max(1rem, env(safe-area-inset-right));
+  left: max(1rem, env(safe-area-inset-left));
   bottom: max(1rem, env(safe-area-inset-bottom));
   box-shadow: 0 6px 20px rgb(15 118 110 / 35%);
   padding: 0.8rem 1.3rem;
@@ -517,7 +518,7 @@ button.row:hover {
   }
 
   .fab {
-    right: max(2rem, calc((100vw - 1080px) / 2 + 1rem));
+    left: max(2rem, calc((100vw - 1080px) / 2 + 1rem));
     bottom: 2rem;
   }
 }
@@ -568,6 +569,20 @@ button.row:hover {
 .sheet-actions .button.primary {
   flex: 1;
   max-width: 16rem;
+}
+
+/* Phones: full-width buttons, the main action on top */
+@media (max-width: 639px) {
+  .sheet-actions {
+    flex-direction: column-reverse;
+  }
+
+  .sheet-actions .button,
+  .sheet-actions .button.primary {
+    width: 100%;
+    max-width: none;
+    min-height: 52px;
+  }
 }
 
 .toggles {

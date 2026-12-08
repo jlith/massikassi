@@ -6,6 +6,14 @@ export const formatMoney = (units: number) => money.format(units === 0 ? 0 : uni
 /** Formats an amount in cents. */
 export const formatCents = (cents: number) => formatMoney(cents / 100);
 
+/** The browser locale's decimal separator, e.g. "," for Finnish and "." for English. */
+export const decimalSeparator =
+  new Intl.NumberFormat(undefined).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+
+/** An amount as it should appear in an input: locale decimal separator, no grouping. */
+export const formatAmountInput = (units: number) =>
+  new Intl.NumberFormat(undefined, { useGrouping: false, minimumFractionDigits: units % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(units);
+
 const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
 export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 
