@@ -1,12 +1,23 @@
 {
   "navigationFallback": {
     "rewrite": "/index.html",
-    "exclude": ["/assets/*", "/*.svg", "/api/*"]
+    "exclude": [
+      "/assets/*",
+      "/*.svg",
+      "/*.png",
+      "/*.webmanifest",
+      "/api/*"
+    ]
   },
   "globalHeaders": {
     "Content-Security-Policy": "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
     "Referrer-Policy": "no-referrer",
     "X-Content-Type-Options": "nosniff"
   },
-  "platform": { "apiRuntime": "node:22" }
+  "platform": {
+    "apiRuntime": "node:22"
+  },
+  "mimeTypes": {
+    ".webmanifest": "application/manifest+json"
+  }
 }

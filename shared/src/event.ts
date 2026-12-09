@@ -31,7 +31,35 @@ export interface Payment {
    * "custom": the user set each person's share by hand.
    */
   split?: "equal" | "custom";
+  /**
+   * A settle-up payment ("Mark paid"): the debtor paid, shared only by the
+   * creditor. It is an ordinary payment to the algorithms, which never read
+   * this flag; it only changes how the payment is shown and keeps it out of
+   * the spent and received totals.
+   */
+  settlement?: true;
 }
+
+/**
+ * One line in an event's change history. There are no accounts, so it says
+ * what changed and when, not who changed it.
+ */
+export type ChangeEntry = { at: string } & (
+  | { kind: "eventRenamed"; from: string; to: string }
+  | { kind: "personAdded" | "personRemoved"; name: string }
+  | { kind: "personRenamed"; from: string; to: string }
+  | { kind: "personRestored"; name: string }
+  | { kind: "expenseAdded" | "expenseDeleted" | "expenseRestored"; description: string; amount: number }
+  | {
+      kind: "expenseEdited";
+      description: string;
+      amount: number;
+      /** What changed. Old values are kept for the description and amount. */
+      changed: Array<"description" | "amount" | "date" | "people">;
+      fromDescription?: string;
+      fromAmount?: number;
+    }
+);
 
 export interface MassikassiEvent {
   /** The long random event code. It is also the document id and partition key. */
@@ -41,6 +69,8 @@ export interface MassikassiEvent {
   created: string;
   participants: Participant[];
   payments: Payment[];
+  /** Recent changes, oldest first, at most LIMITS.changeLog entries. Missing in events made before it existed. */
+  log?: ChangeEntry[];
 }
 
 export const LIMITS = {
@@ -52,6 +82,8 @@ export const LIMITS = {
   maxPayments: 2000,
   /** Cosmos DB documents can be at most 2 MB; stay safely under it. */
   maxEventBytes: 1_800_000,
+  /** Change history entries kept per event (about 150 bytes each). */
+  changeLog: 100,
 } as const;
 
 /**
@@ -69,6 +101,25 @@ export function parseAmountInput(input: unknown, allowZero = false, allowNegativ
   const amount = Number(raw);
   if (amount === 0) return allowZero ? 0 : undefined;
   return amount > 0 || allowNegative ? amount : undefined;
+}
+
+/**
+ * Money spent (positive amounts) and money received (negative amounts, as a
+ * positive number) in cents. For display only; the settlement doesn't use it.
+ */
+export function moneyTotals(
+  payments: ReadonlyArray<Pick<Payment, "amount" | "settlement">>,
+): { spent: number; received: number } {
+  let spent = 0;
+  let received = 0;
+  for (const { amount, settlement } of payments) {
+    // Paying a debt back is neither spending nor receiving.
+    if (settlement) continue;
+    const cents = toCents(amount);
+    if (cents > 0) spent += cents;
+    else received -= cents;
+  }
+  return { spent, received };
 }
 
 /** Payments newest first, as the legacy API returned them (ORDER BY created DESC). */

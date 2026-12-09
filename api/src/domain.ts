@@ -1,6 +1,15 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { isReservedName } from "../../shared/src/costSharing";
-import { divideAmong, divideCustom, LIMITS, parseAmountInput, toCents, type MassikassiEvent, type Payment } from "../../shared/src/event";
+import {
+  divideAmong,
+  divideCustom,
+  LIMITS,
+  parseAmountInput,
+  toCents,
+  type ChangeEntry,
+  type MassikassiEvent,
+  type Payment,
+} from "../../shared/src/event";
 
 export class HttpError extends Error {
   constructor(
@@ -66,8 +75,29 @@ function timestamp(value: unknown, fallback: string): string {
 
 function findPayment(event: MassikassiEvent, paymentId: string): Payment {
   const payment = event.payments.find((p) => p.id === paymentId);
-  if (!payment) throw new HttpError(404, "Payment not found");
+  if (!payment) throw new HttpError(404, "This expense isn't there any more. Someone else may have deleted it.");
   return payment;
+}
+
+/**
+ * Optimistic concurrency for one payment: the client says which version of
+ * the payment it opened (its `modified` time), and the change is refused if
+ * someone else saved the payment since. Old clients that send nothing are let through.
+ */
+function checkVersion(payment: Payment, expected: unknown) {
+  if (expected === undefined || expected === null || expected === "") return;
+  if (expected !== payment.modified) {
+    throw new HttpError(409, "Someone else changed this expense after you opened it. Close it and open it again to see their changes.");
+  }
+}
+
+// Distributes over the union, so each kind keeps its own fields.
+type NewEntry = ChangeEntry extends infer E ? (E extends ChangeEntry ? Omit<E, "at"> : never) : never;
+
+/** Adds a line to the event's change history, keeping only the newest entries. */
+function logged(event: MassikassiEvent, entry: NewEntry, now: Date): MassikassiEvent {
+  const log = [...(event.log ?? []), { ...entry, at: now.toISOString() } as ChangeEntry];
+  return { ...event, log: log.slice(-LIMITS.changeLog) };
 }
 
 export function createEvent(body: Body, now = new Date()): MassikassiEvent {
@@ -83,38 +113,62 @@ export function createEvent(body: Body, now = new Date()): MassikassiEvent {
   };
 }
 
-export function renameEvent(event: MassikassiEvent, body: Body): MassikassiEvent {
-  return { ...event, name: text(body, "name", LIMITS.eventName, "Event name") };
+export function renameEvent(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {
+  const name = text(body, "name", LIMITS.eventName, "Event name");
+  if (name === event.name) return event;
+  return logged({ ...event, name }, { kind: "eventRenamed", from: event.name, to: name }, now);
 }
 
-export function addParticipant(event: MassikassiEvent, body: Body): MassikassiEvent {
+export function addParticipant(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {
   if (event.participants.length >= LIMITS.maxParticipants) throw bad(`An event can have at most ${LIMITS.maxParticipants} people`);
   const name = participantName(body, "name", event);
-  return { ...event, participants: [...event.participants, { id: randomUUID(), name }] };
+  return logged({ ...event, participants: [...event.participants, { id: randomUUID(), name }] }, { kind: "personAdded", name }, now);
 }
 
-export function renameParticipant(event: MassikassiEvent, participantId: string, body: Body): MassikassiEvent {
-  if (!event.participants.some((p) => p.id === participantId)) throw new HttpError(404, "Person not found");
+export function renameParticipant(event: MassikassiEvent, participantId: string, body: Body, now = new Date()): MassikassiEvent {
+  const person = event.participants.find((p) => p.id === participantId);
+  if (!person) throw new HttpError(404, "Person not found");
   const name = participantName(body, "name", event, participantId);
-  return {
-    ...event,
-    participants: event.participants.map((p) => (p.id === participantId ? { ...p, name } : p)),
-  };
+  if (name === person.name) return event;
+  return logged(
+    { ...event, participants: event.participants.map((p) => (p.id === participantId ? { ...p, name } : p)) },
+    { kind: "personRenamed", from: person.name, to: name },
+    now,
+  );
 }
 
-export function removeParticipant(event: MassikassiEvent, participantId: string): MassikassiEvent {
-  if (!event.participants.some((p) => p.id === participantId)) throw new HttpError(404, "Person not found");
+export function removeParticipant(event: MassikassiEvent, participantId: string, now = new Date()): MassikassiEvent {
+  const person = event.participants.find((p) => p.id === participantId);
+  if (!person) throw new HttpError(404, "Person not found");
   if (event.payments.some((pay) => pay.dues.some((d) => d.participantId === participantId))) {
     throw new HttpError(409, "This person is part of a payment. Remove them from those payments first.");
   }
   if (event.participants.length === 1) throw new HttpError(409, "An event needs at least one person");
-  return { ...event, participants: event.participants.filter((p) => p.id !== participantId) };
+  return logged(
+    { ...event, participants: event.participants.filter((p) => p.id !== participantId) },
+    { kind: "personRemoved", name: person.name },
+    now,
+  );
 }
 
 function paymentFields(event: MassikassiEvent, body: Body) {
   const description = text(body, "description", LIMITS.description, "Description");
   const amount = parseAmount(body.amount);
   const payerIds = ids(body, "payerIds", event, "Paid by");
+  if (body.settlement === true) {
+    // "Mark paid": one person pays one other person back. Divided like any payment.
+    const sharerIds = ids(body, "sharerIds", event, "Paid to");
+    if (amount < 0 || payerIds.length !== 1 || sharerIds.length !== 1 || payerIds[0] === sharerIds[0] || body.shares) {
+      throw bad("A settle-up payment goes from one person to one other person");
+    }
+    return {
+      description,
+      amount,
+      split: "equal" as const,
+      settlement: true as const,
+      dues: divideAmong(event.participants, amount, payerIds, sharerIds),
+    };
+  }
   if (body.shares === undefined || body.shares === null) {
     const sharerIds = ids(body, "sharerIds", event, "Shared by");
     return { description, amount, split: "equal" as const, dues: divideAmong(event.participants, amount, payerIds, sharerIds) };
@@ -147,22 +201,118 @@ export function addPayment(event: MassikassiEvent, body: Body, now = new Date())
   const fields = paymentFields(event, body);
   const stamp = now.toISOString();
   const payment: Payment = { id: randomUUID(), ...fields, created: timestamp(body.created, stamp), modified: stamp };
-  return { ...event, payments: [...event.payments, payment] };
+  return logged(
+    { ...event, payments: [...event.payments, payment] },
+    { kind: "expenseAdded", description: payment.description, amount: payment.amount },
+    now,
+  );
 }
 
 export function editPayment(event: MassikassiEvent, paymentId: string, body: Body, now = new Date()): MassikassiEvent {
   const existing = findPayment(event, paymentId);
+  checkVersion(existing, body.ifModified);
   const fields = paymentFields(event, body);
+  const { settlement: _wasSettlement, ...rest } = existing;
   const updated: Payment = {
-    ...existing,
+    ...rest,
     ...fields,
     created: timestamp(body.created, existing.created),
-    modified: now.toISOString(),
+    // Always later than before, even within the same millisecond: it doubles as the version clients send back.
+    modified: new Date(Math.max(now.getTime(), Date.parse(existing.modified) + 1)).toISOString(),
   };
-  return { ...event, payments: event.payments.map((p) => (p.id === paymentId ? updated : p)) };
+  const changed = changedFields(existing, updated);
+  if (changed.length === 0) return event;
+  return logged(
+    { ...event, payments: event.payments.map((p) => (p.id === paymentId ? updated : p)) },
+    {
+      kind: "expenseEdited",
+      description: updated.description,
+      amount: updated.amount,
+      changed,
+      ...(changed.includes("description") ? { fromDescription: existing.description } : {}),
+      ...(changed.includes("amount") ? { fromAmount: existing.amount } : {}),
+    },
+    now,
+  );
 }
 
-export function deletePayment(event: MassikassiEvent, paymentId: string): MassikassiEvent {
-  findPayment(event, paymentId);
-  return { ...event, payments: event.payments.filter((p) => p.id !== paymentId) };
+function changedFields(before: Payment, after: Payment) {
+  const changed: Array<"description" | "amount" | "date" | "people"> = [];
+  if (before.description !== after.description) changed.push("description");
+  if (before.amount !== after.amount) changed.push("amount");
+  if (before.created !== after.created) changed.push("date");
+  const dues = (p: Payment) =>
+    JSON.stringify([...p.dues].map((d) => [d.participantId, d.payer, d.amount]).sort());
+  // Who paid, who shares and how much each, apart from what a new amount alone explains.
+  if (dues(before) !== dues(after) && !(changed.includes("amount") && sameRoles(before, after))) changed.push("people");
+  return changed;
+}
+
+/** Same payers and sharers, and both split equally: only the amount moved the shares. */
+function sameRoles(a: Payment, b: Payment) {
+  const roles = (p: Payment) => JSON.stringify(p.dues.map((d) => [d.participantId, d.payer]).sort());
+  return roles(a) === roles(b) && a.split !== "custom" && b.split !== "custom";
+}
+
+export function deletePayment(event: MassikassiEvent, paymentId: string, ifModified?: unknown, now = new Date()): MassikassiEvent {
+  const payment = findPayment(event, paymentId);
+  checkVersion(payment, ifModified);
+  return logged(
+    { ...event, payments: event.payments.filter((p) => p.id !== paymentId) },
+    { kind: "expenseDeleted", description: payment.description, amount: payment.amount },
+    now,
+  );
+}
+
+/**
+ * Puts back an expense that was just deleted (Undo), exactly as it was: same
+ * id, date and dues. Nothing is divided again, so the numbers come back
+ * unchanged. The dues are checked to add up, so a restore can't unbalance the event.
+ */
+export function restorePayment(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {
+  const value = body.payment as Record<string, unknown> | undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("Nothing to restore");
+  if (event.payments.length >= LIMITS.maxPayments) throw bad("This event has too many payments");
+  const id = value.id;
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) throw bad("Nothing to restore");
+  // Restoring twice (a double tap on Undo) changes nothing.
+  if (event.payments.some((p) => p.id === id)) return event;
+  const description = text(value, "description", LIMITS.description, "Description");
+  const amount = parseAmount(value.amount);
+  const created = timestamp(value.created, now.toISOString());
+  const known = new Set(event.participants.map((p) => p.id));
+  if (!Array.isArray(value.dues) || value.dues.length === 0) throw bad("Nothing to restore");
+  const dues = value.dues.map((d: unknown) => {
+    const due = d as Record<string, unknown>;
+    const cents = parseAmountInput(due?.amount, true, true);
+    if (typeof due?.participantId !== "string" || !known.has(due.participantId)) {
+      throw new HttpError(409, "Someone in this expense has been removed from the event, so it can't be restored.");
+    }
+    if (typeof due.payer !== "boolean" || cents === undefined) throw bad("Nothing to restore");
+    return { participantId: due.participantId, payer: due.payer, amount: cents };
+  });
+  const sum = (payer: boolean) => dues.filter((d) => d.payer === payer).reduce((a, d) => a + toCents(d.amount), 0);
+  if (sum(true) !== toCents(amount) || sum(false) !== -toCents(amount)) throw bad("Nothing to restore");
+  const payment: Payment = {
+    id,
+    description,
+    amount,
+    created,
+    modified: now.toISOString(),
+    dues,
+    ...(value.split === "custom" ? { split: "custom" as const } : {}),
+    ...(value.settlement === true ? { settlement: true as const } : {}),
+  };
+  return logged({ ...event, payments: [...event.payments, payment] }, { kind: "expenseRestored", description, amount }, now);
+}
+
+/** Puts back a person who was just removed (Undo), with the same id. */
+export function restoreParticipant(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {
+  const value = body.participant as Record<string, unknown> | undefined;
+  const id = value?.id;
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) throw bad("Nothing to restore");
+  if (event.participants.some((p) => p.id === id)) return event;
+  if (event.participants.length >= LIMITS.maxParticipants) throw bad(`An event can have at most ${LIMITS.maxParticipants} people`);
+  const name = participantName(value as Body, "name", event);
+  return logged({ ...event, participants: [...event.participants, { id, name }] }, { kind: "personRestored", name }, now);
 }

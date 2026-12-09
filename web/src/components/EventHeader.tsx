@@ -70,8 +70,8 @@ export function EventHeader({
           </button>
         </form>
       ) : (
-        <h1>
-          {event.name}{" "}
+        <h1 className="event-title">
+          <span className="event-name">{event.name}</span>
           <button
             className="icon-button"
             aria-label="Rename event"

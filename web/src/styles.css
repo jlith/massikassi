@@ -319,8 +319,12 @@ input[type="date"]::-webkit-date-and-time-value {
   color: var(--on-brand);
 }
 
-.button.primary:hover {
-  background: var(--brand-strong);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  .button.primary:hover {
+    background: var(--brand-strong);
+  }
 }
 
 .button.small {
@@ -358,9 +362,13 @@ input[type="date"]::-webkit-date-and-time-value {
   border-radius: 999px;
 }
 
-.icon-button:hover {
-  background: var(--brand-soft);
-  color: var(--text);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  .icon-button:hover {
+    background: var(--brand-soft);
+    color: var(--text);
+  }
 }
 
 .link {
@@ -415,8 +423,12 @@ button.row {
   cursor: pointer;
 }
 
-button.row:hover {
-  background: var(--brand-soft);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  button.row:hover {
+    background: var(--brand-soft);
+  }
 }
 
 .row-main {
@@ -761,6 +773,10 @@ button.row:hover {
   margin: 0;
   color: var(--danger);
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
 }
 
 .toast {
@@ -800,8 +816,12 @@ button.row:hover {
 
 
 
-.icon-button.danger:hover {
-  color: var(--danger);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  .icon-button.danger:hover {
+    color: var(--danger);
+  }
 }
 
 /* Menus open below the whole group and line up with its right edge, so they stay on screen */
@@ -930,5 +950,170 @@ button.row:hover {
   .row.just-added {
     animation: none;
     background: var(--brand-soft);
+  }
+}
+
+/* Balances: pick one person to see only their lines */
+
+.focus-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.focus-picker select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  max-width: 11rem;
+}
+
+.focus-summary {
+  padding: 0.9rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.balance-row.focused {
+  background: var(--brand-soft);
+}
+
+.card.intro {
+  padding: 0.9rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.totals {
+  text-align: right;
+}
+
+/* Change history under the expenses */
+
+.change-log {
+  margin-top: 1.5rem;
+}
+
+.change-log summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 0.25rem;
+}
+
+.change-log .list {
+  margin-top: 0.25rem;
+}
+
+.log-row {
+  align-items: baseline;
+  min-height: 0;
+  font-size: 0.9rem;
+}
+
+.log-time {
+  flex: none;
+  white-space: nowrap;
+}
+
+.unallocated .share-rest {
+  margin-left: 0.75rem;
+  min-height: 44px;
+}
+
+/* Toast with an action, e.g. Undo after a delete */
+
+.toast.has-action {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-right: 0.5rem;
+}
+
+.toast-message {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.toast-action {
+  flex: none;
+  font: inherit;
+  font-weight: 700;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+/* Settle up: "Mark paid" */
+
+.transfer .mark-paid {
+  flex: none;
+  min-height: 44px;
+}
+
+.settle-who {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.row.expense.settlement .row-main strong {
+  font-weight: 600;
+}
+
+.row.expense.settlement .num {
+  color: var(--muted);
+}
+
+/* Bigger tap targets for close and remove buttons (the pencils keep their size) */
+.icon-button.large {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Text buttons in the "Shared by" heading */
+legend .link {
+  min-height: 44px;
+  padding: 0 0.5rem;
+}
+
+/* Event title: a long name wraps, the pencil stays next to it */
+.event-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.event-title .event-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.event-title .icon-button {
+  flex: none;
+}
+
+/* Desktop: "Add expense" sits above the list instead of floating */
+.desktop-add {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .desktop-add {
+    display: inline-flex;
+    margin: 0 0 0.75rem;
+  }
+
+  .fab {
+    display: none;
   }
 }

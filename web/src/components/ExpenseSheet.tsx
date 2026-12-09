@@ -50,6 +50,7 @@ export function ExpenseSheet({
   payment,
   mutate,
   onAdded,
+  onDeleted,
   onClose,
 }: {
   event: MassikassiEvent;
@@ -58,6 +59,8 @@ export function ExpenseSheet({
   mutate: Mutate;
   /** Called with the updated event after a new expense was saved. */
   onAdded: (updated: MassikassiEvent) => void;
+  /** Called with the deleted expense, so it can be put back (Undo). */
+  onDeleted: (payment: Payment) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -83,6 +86,11 @@ export function ExpenseSheet({
     payment ? payment.dues.filter((d) => !d.payer).map((d) => d.participantId) : everyone,
   );
   const [custom, setCustom] = useState<CustomShares>(() => initialCustom(payment));
+  // Shares typed by hand in a custom split. "Share the rest equally" fills in everyone else.
+  // A saved custom split counts as typed throughout.
+  const [typed, setTyped] = useState<ReadonlySet<string>>(
+    () => new Set(payment?.split === "custom" ? payment.dues.filter((d) => !d.payer).map((d) => d.participantId) : []),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -118,6 +126,24 @@ export function ExpenseSheet({
       ? toCents(Math.abs(parsedAmount)) - customCents.reduce<number>((sum, c) => sum + toCents(c!), 0)
       : 0;
 
+  // What's left for the people whose share wasn't typed by hand, in cents.
+  const untyped = sharerIds.filter((id) => !typed.has(id));
+  const rest =
+    custom && parsedAmount !== undefined && !invalidShare
+      ? toCents(Math.abs(parsedAmount)) -
+        sharerIds.reduce((sum, id, i) => (typed.has(id) ? sum + toCents(customCents[i]!) : sum), 0)
+      : undefined;
+  const canShareRest = unallocated !== 0 && untyped.length > 0 && rest !== undefined && rest >= 0;
+
+  function shareRest() {
+    if (!custom || rest === undefined) return;
+    // The same equal division as everywhere else, applied to what's left.
+    const dues = divideAmong(people, rest / 100, [], untyped);
+    const next = { ...custom };
+    for (const d of dues) next[d.participantId] = formatAmountInput(Math.abs(d.amount));
+    setCustom(next);
+  }
+
   function toggleSharer(id: string, on: boolean) {
     setSharerIds(on ? inOrder([...sharerIds, id]) : sharerIds.filter((p) => p !== id));
     if (custom) {
@@ -126,6 +152,7 @@ export function ExpenseSheet({
       if (on) next[id] = "0";
       else delete next[id];
       setCustom(next);
+      if (!on && typed.has(id)) setTyped(new Set([...typed].filter((t) => t !== id)));
     }
   }
 
@@ -148,6 +175,7 @@ export function ExpenseSheet({
         );
     next[id] = value;
     setCustom(next);
+    if (!typed.has(id)) setTyped(new Set([...typed, id]));
     if (!sharerIds.includes(id)) setSharerIds(inOrder([...sharerIds, id]));
   }
 
@@ -170,6 +198,7 @@ export function ExpenseSheet({
         ? { shares: Object.fromEntries(sharerIds.map((id) => [id, signed(custom[id] ?? "0")])) }
         : { sharerIds }),
       created: fromDateInput(created, payment ? base : new Date().toISOString()),
+      ...(payment ? { ifModified: payment.modified } : {}),
     };
     const updated = await mutate(
       () => (payment ? api.editPayment(event.id, payment.id, body) : api.addPayment(event.id, body)),
@@ -183,10 +212,15 @@ export function ExpenseSheet({
   }
 
   async function remove() {
-    if (!payment || !window.confirm(`Delete "${payment.description}"?`)) return;
+    // No confirm box: the toast that follows offers Undo.
+    if (!payment) return;
     setBusy(true);
-    if (await mutate(() => api.deletePayment(event.id, payment.id), setError)) onClose();
+    const updated = await mutate(() => api.deletePayment(event.id, payment.id, payment.modified), setError);
     setBusy(false);
+    if (updated) {
+      onClose();
+      onDeleted(payment);
+    }
   }
 
   const allShared = sharerIds.length === people.length;
@@ -206,7 +240,7 @@ export function ExpenseSheet({
       <form onSubmit={save} className="form" noValidate>
         <div className="sheet-head">
           <h2>{payment ? "Edit expense" : "Add expense"}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-button large" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>
@@ -280,7 +314,14 @@ export function ExpenseSheet({
           <legend>
             Shared by
             {custom && (
-              <button type="button" className="link" onClick={() => setCustom(null)}>
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  setCustom(null);
+                  setTyped(new Set());
+                }}
+              >
                 Split equally
               </button>
             )}
@@ -321,6 +362,11 @@ export function ExpenseSheet({
           {custom && unallocated !== 0 && (
             <p className="unallocated" role="status">
               {unallocated > 0 ? "Unallocated" : "Over by"} <strong className="num">{formatCents(Math.abs(unallocated))}</strong>
+              {canShareRest && (
+                <button type="button" className="link share-rest" onClick={shareRest}>
+                  Share the rest equally
+                </button>
+              )}
             </p>
           )}
           {custom && invalidShare && (

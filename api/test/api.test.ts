@@ -15,7 +15,7 @@ async function call(method: Method, path: string, body?: unknown, headers: Recor
     const pattern = new RegExp(
       "^" + r.route.replace(/\{(\w+)\}/g, (_m, name) => (names.push(name), "([^/]+)")) + "$",
     );
-    const match = path.match(pattern);
+    const match = path.split("?")[0].match(pattern);
     if (!match) continue;
     const params = Object.fromEntries(names.map((n, i) => [n, match[i + 1]]));
     const request = new HttpRequest({
@@ -229,5 +229,195 @@ describe("events API", () => {
     expect(event.name).toBe("Lapland");
     event = (await call("PATCH", `events/${event.id}/participants/${id("Pekka")}`, { name: "Pete" })).body;
     expect(event.participants.map((p) => p.name)).toEqual(["Liisa", "Matti", "Pete"]);
+  });
+});
+
+describe("change history", () => {
+  const pay = (extra: Record<string, unknown> = {}) => ({
+    description: "Groceries",
+    amount: "30",
+    payerIds: [id("Liisa")],
+    sharerIds: [id("Liisa"), id("Matti"), id("Pekka")],
+    ...extra,
+  });
+
+  it("records what changed and when, newest last", async () => {
+    let res = await call("POST", `events/${event.id}/payments`, pay());
+    const payment = res.body.payments[0];
+    res = await call("PUT", `events/${event.id}/payments/${payment.id}`, pay({ description: "Food", amount: "45" }));
+    res = await call("DELETE", `events/${event.id}/payments/${payment.id}`);
+    res = await call("PATCH", `events/${event.id}`, { name: "Cabin weekend" });
+    const log = res.body.log;
+    expect(log.map((e: { kind: string }) => e.kind)).toEqual([
+      "personAdded",
+      "personAdded",
+      "expenseAdded",
+      "expenseEdited",
+      "expenseDeleted",
+      "eventRenamed",
+    ]);
+    expect(log[3]).toMatchObject({
+      description: "Food",
+      amount: 45,
+      changed: ["description", "amount"],
+      fromDescription: "Groceries",
+      fromAmount: 30,
+    });
+    expect(log[5]).toMatchObject({ from: "Cabin trip", to: "Cabin weekend" });
+    expect(Date.parse(log[0].at)).not.toBeNaN();
+  });
+
+  it("notes a change of people and skips edits that change nothing", async () => {
+    const payment = (await call("POST", `events/${event.id}/payments`, pay())).body.payments[0];
+    let res = await call("PUT", `events/${event.id}/payments/${payment.id}`, pay({ created: payment.created }));
+    expect(res.body.log.at(-1).kind).toBe("expenseAdded");
+    res = await call("PUT", `events/${event.id}/payments/${payment.id}`, pay({ sharerIds: [id("Matti")] }));
+    expect(res.body.log.at(-1)).toMatchObject({ kind: "expenseEdited", changed: ["people"] });
+  });
+
+  it("keeps only the newest 100 entries", async () => {
+    for (let i = 0; i < 60; i++) {
+      await call("PATCH", `events/${event.id}`, { name: `Name ${i} a` });
+      event = (await call("PATCH", `events/${event.id}`, { name: `Name ${i} b` })).body;
+    }
+    expect(event.log).toHaveLength(100);
+    expect(event.log!.at(-1)).toMatchObject({ to: "Name 59 b" });
+  });
+});
+
+describe("edits made at the same time", () => {
+  const body = (extra: Record<string, unknown> = {}) => ({
+    description: "Groceries",
+    amount: "30",
+    payerIds: [id("Liisa")],
+    sharerIds: [id("Liisa"), id("Matti")],
+    ...extra,
+  });
+
+  it("refuses to overwrite an expense someone else saved after it was opened", async () => {
+    const opened = (await call("POST", `events/${event.id}/payments`, body())).body.payments[0];
+    const first = await call("PUT", `events/${event.id}/payments/${opened.id}`, body({ amount: "40", ifModified: opened.modified }));
+    expect(first.status).toBe(200);
+    const second = await call("PUT", `events/${event.id}/payments/${opened.id}`, body({ amount: "50", ifModified: opened.modified }));
+    expect(second.status).toBe(409);
+    expect(second.body.error).toMatch(/someone else changed/i);
+    const del = await call("DELETE", `events/${event.id}/payments/${opened.id}?ifModified=${encodeURIComponent(opened.modified)}`);
+    expect(del.status).toBe(409);
+    const current = first.body.payments[0];
+    expect((await call("DELETE", `events/${event.id}/payments/${opened.id}?ifModified=${encodeURIComponent(current.modified)}`)).status).toBe(200);
+  });
+
+  it("says when the expense was deleted in the meantime", async () => {
+    const opened = (await call("POST", `events/${event.id}/payments`, body())).body.payments[0];
+    await call("DELETE", `events/${event.id}/payments/${opened.id}`);
+    const res = await call("PUT", `events/${event.id}/payments/${opened.id}`, body({ ifModified: opened.modified }));
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatch(/deleted/);
+  });
+});
+
+describe("undo", () => {
+  it("puts a deleted expense back exactly as it was", async () => {
+    const added = await call("POST", `events/${event.id}/payments`, {
+      description: "Groceries",
+      amount: "10",
+      payerIds: [id("Liisa")],
+      shares: { [id("Matti")]: "7", [id("Pekka")]: "3" },
+    });
+    const payment = added.body.payments[0];
+    const before = settle(added.body);
+    await call("DELETE", `events/${event.id}/payments/${payment.id}`);
+    const restored = await call("POST", `events/${event.id}/restore`, { payment });
+    expect(restored.status).toBe(200);
+    expect(restored.body.payments[0]).toMatchObject({ id: payment.id, dues: payment.dues, created: payment.created, split: "custom" });
+    expect(settle(restored.body)).toEqual(before);
+    expect(restored.body.log.at(-1)).toMatchObject({ kind: "expenseRestored", description: "Groceries" });
+    // A second tap on Undo changes nothing.
+    const again = await call("POST", `events/${event.id}/restore`, { payment });
+    expect(again.body.payments).toHaveLength(1);
+  });
+
+  it("refuses dues that don't add up", async () => {
+    const payment = {
+      id: "00000000-0000-4000-8000-000000000000",
+      description: "Fake",
+      amount: 10,
+      created: new Date().toISOString(),
+      dues: [
+        { participantId: id("Liisa"), payer: true, amount: 10 },
+        { participantId: id("Matti"), payer: false, amount: -1 },
+      ],
+    };
+    expect((await call("POST", `events/${event.id}/restore`, { payment })).status).toBe(400);
+  });
+
+  it("puts a removed person back with the same id", async () => {
+    const matti = event.participants.find((p) => p.name === "Matti")!;
+    await call("DELETE", `events/${event.id}/participants/${matti.id}`);
+    const res = await call("POST", `events/${event.id}/restore`, { participant: matti });
+    expect(res.status).toBe(200);
+    expect(res.body.participants.find((p: { id: string }) => p.id === matti.id)?.name).toBe("Matti");
+  });
+});
+
+describe("mark paid", () => {
+  it("records a settle-up payment that clears the debt and comes back when deleted", async () => {
+    let res = await call("POST", `events/${event.id}/payments`, {
+      description: "Dinner",
+      amount: "30",
+      payerIds: [id("Liisa")],
+      sharerIds: [id("Liisa"), id("Matti"), id("Pekka")],
+    });
+    const owed = settle(res.body).transfers.find((t) => t.from === "Matti")!;
+    expect(owed).toMatchObject({ to: "Liisa", amount: 1000 });
+    res = await call("POST", `events/${event.id}/payments`, {
+      description: "Matti → Liisa",
+      amount: "10",
+      payerIds: [id("Matti")],
+      sharerIds: [id("Liisa")],
+      settlement: true,
+    });
+    expect(res.status).toBe(200);
+    const payment = res.body.payments.find((p: { settlement?: boolean }) => p.settlement);
+    expect(payment.dues).toEqual([
+      { participantId: id("Liisa"), payer: false, amount: -10 },
+      { participantId: id("Matti"), payer: true, amount: 10 },
+    ]);
+    expect(settle(res.body).transfers.find((t) => t.from === "Matti")).toBeUndefined();
+    res = await call("DELETE", `events/${event.id}/payments/${payment.id}`);
+    expect(settle(res.body).transfers.find((t) => t.from === "Matti")).toMatchObject({ amount: 1000 });
+  });
+
+  it("only goes from one person to one other person", async () => {
+    const bad = (extra: Record<string, unknown>) =>
+      call("POST", `events/${event.id}/payments`, {
+        description: "x",
+        amount: "10",
+        payerIds: [id("Matti")],
+        sharerIds: [id("Liisa")],
+        settlement: true,
+        ...extra,
+      });
+    expect((await bad({ sharerIds: [id("Liisa"), id("Pekka")] })).status).toBe(400);
+    expect((await bad({ sharerIds: [id("Matti")] })).status).toBe(400);
+    expect((await bad({ amount: "-10" })).status).toBe(400);
+  });
+
+  it("stops being a settlement when edited as an ordinary expense", async () => {
+    let res = await call("POST", `events/${event.id}/payments`, {
+      description: "x",
+      amount: "10",
+      payerIds: [id("Matti")],
+      sharerIds: [id("Liisa")],
+      settlement: true,
+    });
+    const payment = res.body.payments[0];
+    res = await call("PUT", `events/${event.id}/payments/${payment.id}`, {
+      description: "Taxi",
+      amount: "10",
+      payerIds: [id("Matti")],
+      sharerIds: [id("Liisa"), id("Matti")],
+    });
+    expect(res.body.payments[0].settlement).toBeUndefined();
   });
 });

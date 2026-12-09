@@ -5,7 +5,19 @@ import { api } from "../api";
 import { formatCents, initials, sortByName } from "../format";
 import type { Mutate } from "../pages/EventPage";
 
-function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; person: Participant; cents: number; mutate: Mutate }) {
+function PersonRow({
+  event,
+  person,
+  cents,
+  mutate,
+  onRemoved,
+}: {
+  event: MassikassiEvent;
+  person: Participant;
+  cents: number;
+  mutate: Mutate;
+  onRemoved: (person: Participant) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(person.name);
   // Same rule as the API: only people who are in no expense at all (as payer or sharer) can be removed.
@@ -49,13 +61,12 @@ function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; p
       </span>
       {canRemove && (
         <button
-          className="icon-button danger"
+          className="icon-button large danger"
           aria-label={`Remove ${person.name}`}
           title="Remove from this event"
-          onClick={() => {
-            if (window.confirm(`Remove ${person.name} from this event?`)) {
-              mutate(() => api.removeParticipant(event.id, person.id));
-            }
+          onClick={async () => {
+            // No confirm box: the toast that follows offers Undo.
+            if (await mutate(() => api.removeParticipant(event.id, person.id))) onRemoved(person);
           }}
         >
           🗑
@@ -76,7 +87,17 @@ function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; p
   );
 }
 
-export function PeopleView({ event, resolution, mutate }: { event: MassikassiEvent; resolution: Resolution; mutate: Mutate }) {
+export function PeopleView({
+  event,
+  resolution,
+  mutate,
+  onRemoved,
+}: {
+  event: MassikassiEvent;
+  resolution: Resolution;
+  mutate: Mutate;
+  onRemoved: (person: Participant) => void;
+}) {
   const [name, setName] = useState("");
   const byName = new Map(resolution.balance.map((b) => [b.name, b.balance]));
 
@@ -91,14 +112,18 @@ export function PeopleView({ event, resolution, mutate }: { event: MassikassiEve
         <h2>People</h2>
         <span className="muted">{event.participants.length}</span>
       </div>
+      {event.participants.length < 2 && (
+        <p className="card intro">Add everyone who shares the costs. You can add more people later.</p>
+      )}
       <ul className="list card">
         {sortByName(event.participants).map((p) => (
-          <PersonRow key={p.id} event={event} person={p} cents={byName.get(p.name) ?? 0} mutate={mutate} />
+          <PersonRow key={p.id} event={event} person={p} cents={byName.get(p.name) ?? 0} mutate={mutate} onRemoved={onRemoved} />
         ))}
       </ul>
       <p className="hint muted">People who aren't part of any expense can be removed.</p>
       <form className="inline-form" onSubmit={add}>
         <input
+          id="add-person"
           aria-label="New person's name"
           placeholder="Add a person"
           value={name}
