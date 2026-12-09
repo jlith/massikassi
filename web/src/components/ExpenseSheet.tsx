@@ -270,16 +270,22 @@ export function ExpenseSheet({
               );
             })}
           </ul>
+        </fieldset>
+
+        {/* Sticky footer: messages stay visible next to the button without scrolling. */}
+        <div className="sheet-footer">
           {custom && unallocated !== 0 && (
             <p className="unallocated" role="status">
               {unallocated > 0 ? "Unallocated" : "Over by"} <strong className="num">{formatCents(Math.abs(unallocated))}</strong>
             </p>
           )}
-        </fieldset>
-
-        {error && <p className="error" role="alert">{error}</p>}
-
-        <div className="sheet-actions">
+          {custom && invalidShare && (
+            <p className="unallocated" role="status">
+              Shares must be numbers with at most two decimals
+            </p>
+          )}
+          {error && <p className="error" role="alert">{error}</p>}
+          <div className="sheet-actions">
           {payment && (
             <button type="button" className="button danger ghost" onClick={remove} disabled={busy}>
               Delete
@@ -287,7 +293,8 @@ export function ExpenseSheet({
           )}
           <button className="button primary" disabled={busy || (custom !== null && (unallocated !== 0 || invalidShare))}>
             {busy ? "Saving…" : payment ? "Save" : "Add expense"}
-          </button>
+            </button>
+          </div>
         </div>
       </form>
     </dialog>

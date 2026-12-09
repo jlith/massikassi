@@ -225,6 +225,30 @@ fieldset {
   gap: 0.75rem;
 }
 
+/* Grid items default to min-width: auto, which lets wide content push past the column. */
+.two-col > * {
+  display: block;
+  min-width: 0;
+}
+
+/*
+ * iOS/iPadOS Safari gives date inputs an intrinsic minimum width and ignores
+ * width: 100%, so the field overflowed the dialog. Dropping the native
+ * appearance makes it size like a text input.
+ */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  max-width: 100%;
+  min-height: calc(1.45em + 1.4rem + 2px); /* same height as a text input, even when empty */
+}
+
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
+  margin: 0;
+}
+
 .inline-form {
   display: flex;
   gap: 0.5rem;
@@ -556,14 +580,26 @@ button.row:hover {
   justify-content: space-between;
 }
 
+.sheet-footer {
+  position: sticky;
+  bottom: calc(-1.25rem - env(safe-area-inset-bottom)); /* cover the sheet's bottom padding */
+  margin: 0 -1.25rem calc(-1.25rem - env(safe-area-inset-bottom));
+  padding: 0.75rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.sheet-footer p {
+  margin: 0;
+}
+
 .sheet-actions {
   display: flex;
   justify-content: flex-end;
   gap: 0.5rem;
-  position: sticky;
-  bottom: 0;
-  padding-top: 0.5rem;
-  background: var(--surface);
 }
 
 .sheet-actions .button.primary {
@@ -694,7 +730,7 @@ button.row:hover {
 }
 
 .unallocated {
-  margin: 0.6rem 0.25rem 0;
+  margin: 0;
   color: var(--danger);
   font-weight: 600;
 }
