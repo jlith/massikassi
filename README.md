@@ -92,7 +92,7 @@ How it works:
 
 1. **Dividing a payment.** The amount is rounded to whole cents and divided evenly between the payers (each gets a positive due) and between the people sharing it (each gets a negative due). Leftover cents go one at a time to the first people in the event's participant order.
    If the user adjusts the shares by hand, those exact amounts are stored instead. They must add up to the amount, and payers still split what they paid as above.
-   A negative amount (a refund, or a loan from the group) works the same way with the signs reversed: whoever received it gets a negative due and the people sharing it get positive dues. Custom shares of a negative amount must all be negative or zero. In the form, shares are typed without a sign and the ± button next to the amount makes it negative, because phone number pads have no minus key.
+   A negative amount (a refund, or a loan from the group) works the same way with the signs reversed: whoever received it gets a negative due and the people sharing it get positive dues. Custom shares of a negative amount must all be negative or zero. In the form, the +/− button in front of the amount switches its sign, because phone number pads have no minus key. Shares are typed without a sign.
 2. **Settling up.** All dues are added up per person. Then the person who owes the most pays the person who is owed the most, and so on, until everyone is even.
 
 ## How it's built

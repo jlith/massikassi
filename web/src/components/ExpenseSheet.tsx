@@ -67,7 +67,10 @@ export function ExpenseSheet({
   const everyone = people.map((p) => p.id);
 
   const [description, setDescription] = useState(payment?.description ?? "");
-  const [amount, setAmount] = useState(payment ? formatAmountInput(payment.amount) : "");
+  // The sign is kept apart from the typed number: phone number pads have no
+  // minus key, so a +/− button in front of the amount sets it.
+  const [negative, setNegative] = useState(payment ? payment.amount < 0 : false);
+  const [amount, setAmount] = useState(payment ? formatAmountInput(Math.abs(payment.amount)) : "");
   const [base] = useState(() => payment?.created ?? new Date().toISOString());
   const [created, setCreated] = useState(toDateInput(base));
   const [payerIds, setPayerIds] = useState<string[]>(() => {
@@ -91,8 +94,8 @@ export function ExpenseSheet({
     return everyone.filter((p) => set.has(p));
   };
 
-  const parsedAmount = parseAmountInput(amount, false, true);
-  const negative = parsedAmount !== undefined && parsedAmount < 0;
+  const typedAmount = parseAmountInput(amount);
+  const parsedAmount = typedAmount === undefined ? undefined : negative ? -typedAmount : typedAmount;
 
   // Equal split preview, using exactly the same division the server stores.
   const equal = useMemo(() => {
@@ -160,7 +163,7 @@ export function ExpenseSheet({
     const signed = (share: string) => (negative ? `-${share.trim()}` : share);
     const body: PaymentInput = {
       description,
-      amount: amount.trim(),
+      amount: negative ? `-${amount.trim()}` : amount.trim(),
       payerIds,
       ...(custom
         ? { shares: Object.fromEntries(sharerIds.map((id) => [id, signed(custom[id] ?? "0")])) }
@@ -188,10 +191,14 @@ export function ExpenseSheet({
 
   const allShared = sharerIds.length === people.length;
 
-  // Phone number pads have no minus key, so the sign has its own button.
-  function flipSign() {
-    const trimmed = amount.trim();
-    setAmount(/^[-\u2212]/.test(trimmed) ? trimmed.slice(1) : `-${trimmed}`);
+  function typeAmount(value: string) {
+    // A minus typed on a keyboard flips the sign button instead.
+    const sign = /^\s*[-\u2212]/.exec(value);
+    if (sign) {
+      setNegative(!negative);
+      value = value.slice(sign[0].length);
+    }
+    setAmount(value);
   }
 
   return (
@@ -221,24 +228,24 @@ export function ExpenseSheet({
               <span>Amount</span>
             </label>
             <div className="amount-field">
+              <button
+                type="button"
+                className={negative ? "sign-button negative" : "sign-button"}
+                aria-label={negative ? "Negative amount, tap to make it positive" : "Positive amount, tap to make it negative"}
+                aria-pressed={negative}
+                onClick={() => setNegative(!negative)}
+              >
+                {negative ? "\u2212" : "+"}
+              </button>
               <input
                 id={amountId}
                 className="num"
                 inputMode="decimal"
                 value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                onChange={(e) => typeAmount(e.target.value)}
                 placeholder={`0${decimalSeparator()}00`}
                 required
               />
-              <button
-                type="button"
-                className="sign-button"
-                aria-label="Make the amount negative or positive"
-                title="Negative or positive"
-                onClick={flipSign}
-              >
-                ±
-              </button>
             </div>
           </div>
           <label>

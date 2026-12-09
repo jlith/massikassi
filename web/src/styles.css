@@ -244,6 +244,11 @@ fieldset {
   cursor: pointer;
 }
 
+.sign-button.negative {
+  color: var(--danger);
+  border-color: currentColor;
+}
+
 /* Grid items default to min-width: auto, which lets wide content push past the column. */
 .two-col > * {
   display: block;
