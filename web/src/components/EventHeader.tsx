@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { LIMITS, type MassikassiEvent } from "../../../shared/src/event";
 import { api } from "../api";
+import { AiSheet, RobotIcon } from "./AiSheet";
 import { formatDate } from "../format";
 import type { Mutate } from "../pages/EventPage";
 import { LocalePicker } from "./LocalePicker";
@@ -18,6 +19,7 @@ export function EventHeader({
 }) {
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(event.name);
+  const [aiOpen, setAiOpen] = useState(false);
 
   async function share() {
     const url = window.location.href;
@@ -49,11 +51,22 @@ export function EventHeader({
         <div className="topbar-actions">
           <ThemePicker />
           <LocalePicker />
-          <button className="button small" onClick={share}>
-            Share link
+          <button
+            className="button small ai-button"
+            onClick={() => setAiOpen(true)}
+            aria-label="Use with an AI tool"
+            title="Use with an AI tool"
+          >
+            <RobotIcon />
+          </button>
+          <button className="button small" onClick={share} aria-label="Share link">
+            <span>
+              Share<span className="share-link-word"> link</span>
+            </span>
           </button>
         </div>
       </div>
+      {aiOpen && <AiSheet code={event.id} onClose={() => setAiOpen(false)} onToast={onToast} />}
       {renaming ? (
         <form className="rename" onSubmit={rename}>
           <input

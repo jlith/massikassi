@@ -35,8 +35,13 @@ createServer(async (req, res) => {
     });
     const context = new InvocationContext({ functionName: r.name });
     const out = (await r.handler(request, context)) as { status?: number; jsonBody?: unknown; headers?: Record<string, string> };
-    res.writeHead(out.status ?? 200, { "Content-Type": "application/json", ...(out.headers ?? {}) });
-    res.end(JSON.stringify(out.jsonBody ?? null));
+    if (out.jsonBody === undefined) {
+      res.writeHead(out.status ?? 200, out.headers ?? {});
+      res.end();
+    } else {
+      res.writeHead(out.status ?? 200, { "Content-Type": "application/json", ...(out.headers ?? {}) });
+      res.end(JSON.stringify(out.jsonBody));
+    }
     console.log(`${method} ${url.pathname} -> ${out.status ?? 200}`);
     return;
   }

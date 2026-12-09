@@ -1117,3 +1117,53 @@ legend .link {
     display: none;
   }
 }
+
+/* AI tools (MCP) button and sheet */
+.topbar-actions .ai-button {
+  padding-left: 0.55rem;
+  padding-right: 0.55rem;
+}
+
+.robot-icon {
+  display: block;
+}
+
+.ai-sheet > p {
+  margin: 0.75rem 0;
+}
+
+.ai-url {
+  margin: 1rem 0 0.75rem;
+}
+
+.ai-url input {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Narrow phones: tighter header buttons so the robot fits next to Share link */
+@media (max-width: 400px) {
+  .topbar {
+    gap: 0.4rem;
+  }
+
+  .topbar-actions {
+    gap: 0.3rem;
+  }
+
+  .topbar-actions .ai-button {
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+
+  .topbar-actions .button.small:last-child {
+    padding-left: 0.65rem;
+    padding-right: 0.65rem;
+  }
+}
+
+/* The smallest phones: "Share" alone */
+@media (max-width: 345px) {
+  .share-link-word {
+    display: none;
+  }
+}

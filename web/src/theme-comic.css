@@ -542,3 +542,10 @@
 :root[data-theme="comic"] .error::before {
   content: "⚠ ";
 }
+
+@media (max-width: 400px) {
+  :root[data-theme="comic"] .topbar-actions :is(.ai-button, .button.small:last-child) {
+    padding-left: 0.5rem;
+    padding-right: 0.5rem;
+  }
+}
