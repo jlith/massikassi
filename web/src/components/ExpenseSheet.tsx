@@ -47,12 +47,15 @@ export function ExpenseSheet({
   event,
   payment,
   mutate,
+  onAdded,
   onClose,
 }: {
   event: MassikassiEvent;
   /** null = add a new expense */
   payment: Payment | null;
   mutate: Mutate;
+  /** Called with the updated event after a new expense was saved. */
+  onAdded: (updated: MassikassiEvent) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -158,14 +161,15 @@ export function ExpenseSheet({
         : { sharerIds }),
       created: fromDateInput(created, payment ? base : new Date().toISOString()),
     };
-    const ok = await mutate(
+    const updated = await mutate(
       () => (payment ? api.editPayment(event.id, payment.id, body) : api.addPayment(event.id, body)),
       setError,
     );
     setBusy(false);
-    if (ok) {
+    if (updated) {
       if (payerIds.length === 1) localStorage.setItem(payerKey(event.id), payerIds[0]);
       onClose();
+      if (!payment) onAdded(updated);
     }
   }
 

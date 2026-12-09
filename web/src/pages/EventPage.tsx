@@ -22,7 +22,10 @@ const TABS: Array<[Tab, string]> = [
  * Runs an API call that returns the updated event. Resolves to true on success.
  * Errors go to onError when given (e.g. to show them inside a dialog), otherwise to a toast.
  */
-export type Mutate = (call: () => Promise<MassikassiEvent>, onError?: (message: string) => void) => Promise<boolean>;
+export type Mutate = (
+  call: () => Promise<MassikassiEvent>,
+  onError?: (message: string) => void,
+) => Promise<MassikassiEvent | undefined>;
 
 export function EventPage({ code }: { code: string }) {
   const [event, setEvent] = useState<MassikassiEvent>();
@@ -31,6 +34,21 @@ export function EventPage({ code }: { code: string }) {
   const [tab, setTab] = useState<Tab>("balances");
   // undefined = closed, null = new expense, Payment = editing
   const [editing, setEditing] = useState<Payment | null>();
+  // The expense that was just added, highlighted briefly in the list.
+  const [justAdded, setJustAdded] = useState<string>();
+
+  useEffect(() => {
+    if (!justAdded) return;
+    const timer = setTimeout(() => setJustAdded(undefined), 2500);
+    return () => clearTimeout(timer);
+  }, [justAdded]);
+
+  function onAdded(before: MassikassiEvent, after: MassikassiEvent) {
+    const known = new Set(before.payments.map((p) => p.id));
+    setJustAdded(after.payments.find((p) => !known.has(p.id))?.id);
+    setToast("Expense added");
+    setTab("expenses"); // on phones, show the list with the new expense
+  }
 
   const load = useCallback(async () => {
     try {
@@ -56,10 +74,10 @@ export function EventPage({ code }: { code: string }) {
       const updated = await call();
       setEvent(updated);
       rememberEvent(updated.id, updated.name);
-      return true;
+      return updated;
     } catch (e) {
       onError((e as Error).message);
-      return false;
+      return undefined;
     }
   }, []);
 
@@ -99,7 +117,13 @@ export function EventPage({ code }: { code: string }) {
 
       <div className="event-grid">
         <section className="panel expenses" data-active={tab === "expenses"} aria-label="Expenses">
-          <ExpenseList event={event} total={resolution.total} onOpen={setEditing} onAdd={() => setEditing(null)} />
+          <ExpenseList
+            event={event}
+            total={resolution.total}
+            highlight={justAdded}
+            onOpen={setEditing}
+            onAdd={() => setEditing(null)}
+          />
         </section>
         <aside className="side">
           <section className="panel" data-active={tab === "balances"} aria-label="Balances">
@@ -116,7 +140,13 @@ export function EventPage({ code }: { code: string }) {
       </button>
 
       {editing !== undefined && (
-        <ExpenseSheet event={event} payment={editing} mutate={mutate} onClose={() => setEditing(undefined)} />
+        <ExpenseSheet
+          event={event}
+          payment={editing}
+          mutate={mutate}
+          onAdded={(updated) => onAdded(event, updated)}
+          onClose={() => setEditing(undefined)}
+        />
       )}
       {toast && <Toast message={toast} onDone={() => setToast(undefined)} />}
     </div>
