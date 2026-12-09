@@ -41,7 +41,8 @@ export type ChangeEntry = { at: string } & (
   | { kind: "eventRenamed"; from: string; to: string }
   | { kind: "personAdded" | "personRemoved"; name: string }
   | { kind: "personRenamed"; from: string; to: string }
-  | { kind: "expenseAdded" | "expenseDeleted"; description: string; amount: number }
+  | { kind: "personRestored"; name: string }
+  | { kind: "expenseAdded" | "expenseDeleted" | "expenseRestored"; description: string; amount: number }
   | {
       kind: "expenseEdited";
       description: string;

@@ -502,6 +502,13 @@
   box-shadow: 6px 6px 0 -1px #8d8a83;
 }
 
+:root[data-theme="comic"] .toast-action {
+  font-family: var(--display);
+  background: var(--white);
+  color: var(--ink);
+  border-radius: var(--wobble-small);
+}
+
 :root[data-theme="comic"] .error {
   color: var(--ink);
   font-weight: 400;

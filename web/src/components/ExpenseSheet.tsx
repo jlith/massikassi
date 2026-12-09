@@ -50,6 +50,7 @@ export function ExpenseSheet({
   payment,
   mutate,
   onAdded,
+  onDeleted,
   onClose,
 }: {
   event: MassikassiEvent;
@@ -58,6 +59,8 @@ export function ExpenseSheet({
   mutate: Mutate;
   /** Called with the updated event after a new expense was saved. */
   onAdded: (updated: MassikassiEvent) => void;
+  /** Called with the deleted expense, so it can be put back (Undo). */
+  onDeleted: (payment: Payment) => void;
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -209,10 +212,15 @@ export function ExpenseSheet({
   }
 
   async function remove() {
-    if (!payment || !window.confirm(`Delete "${payment.description}"?`)) return;
+    // No confirm box: the toast that follows offers Undo.
+    if (!payment) return;
     setBusy(true);
-    if (await mutate(() => api.deletePayment(event.id, payment.id, payment.modified), setError)) onClose();
+    const updated = await mutate(() => api.deletePayment(event.id, payment.id, payment.modified), setError);
     setBusy(false);
+    if (updated) {
+      onClose();
+      onDeleted(payment);
+    }
   }
 
   const allShared = sharerIds.length === people.length;

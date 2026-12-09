@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { MassikassiEvent, Payment } from "../../../shared/src/event";
+import type { MassikassiEvent, Participant, Payment } from "../../../shared/src/event";
 import { settle } from "../../../shared/src/event";
 import { api, ApiError } from "../api";
 import { ChangeLog } from "../components/ChangeLog";
@@ -8,7 +8,8 @@ import { EventHeader } from "../components/EventHeader";
 import { ExpenseList } from "../components/ExpenseList";
 import { ExpenseSheet } from "../components/ExpenseSheet";
 import { PeopleView } from "../components/PeopleView";
-import { Toast } from "../components/Toast";
+import { Toast, type ToastContent } from "../components/Toast";
+import { formatMoney } from "../format";
 import { rememberEvent } from "../recent";
 import { NotFound } from "./NotFound";
 
@@ -31,7 +32,8 @@ export type Mutate = (
 export function EventPage({ code }: { code: string }) {
   const [event, setEvent] = useState<MassikassiEvent>();
   const [loadError, setLoadError] = useState<ApiError>();
-  const [toast, setToast] = useState<string>();
+  const [toast, setToastContent] = useState<ToastContent>();
+  const setToast = useCallback((message: string) => setToastContent({ message }), []);
   const [tab, setTab] = useState<Tab>("balances");
   // undefined = closed, null = new expense, Payment = editing
   const [editing, setEditing] = useState<Payment | null>();
@@ -80,7 +82,7 @@ export function EventPage({ code }: { code: string }) {
     return () => document.removeEventListener("visibilitychange", onVisible);
   }, [load]);
 
-  const mutate: Mutate = useCallback(async (call, onError = setToast) => {
+  const mutate: Mutate = useCallback(async (call, onError: (message: string) => void = setToast) => {
     try {
       const updated = await call();
       setEvent(updated);
@@ -92,7 +94,25 @@ export function EventPage({ code }: { code: string }) {
       if (e instanceof ApiError && (e.status === 404 || e.status === 409)) load();
       return undefined;
     }
-  }, [load]);
+  }, [load, setToast]);
+
+  /** After a delete: a toast that can put the expense or person back as it was. */
+  function offerUndo(message: string, restore: () => Promise<MassikassiEvent>) {
+    setToastContent({
+      message,
+      action: {
+        label: "Undo",
+        run: async () => {
+          if (await mutate(restore)) setToast("Restored");
+        },
+      },
+    });
+  }
+
+  const onPaymentDeleted = (payment: Payment) =>
+    offerUndo(`Deleted “${payment.description}” ${formatMoney(payment.amount)}`, () => api.restorePayment(code, payment));
+  const onPersonRemoved = (person: Participant) =>
+    offerUndo(`Removed ${person.name}`, () => api.restoreParticipant(code, person));
 
   const resolution = useMemo(() => (event ? settle(event) : undefined), [event]);
 
@@ -144,7 +164,7 @@ export function EventPage({ code }: { code: string }) {
             <BalancesView event={event} resolution={resolution} onAddPeople={showPeople} />
           </section>
           <section className="panel" data-active={tab === "people"} aria-label="People">
-            <PeopleView event={event} resolution={resolution} mutate={mutate} />
+            <PeopleView event={event} resolution={resolution} mutate={mutate} onRemoved={onPersonRemoved} />
           </section>
         </aside>
       </div>
@@ -159,10 +179,11 @@ export function EventPage({ code }: { code: string }) {
           payment={editing}
           mutate={mutate}
           onAdded={(updated) => onAdded(event, updated)}
+          onDeleted={onPaymentDeleted}
           onClose={() => setEditing(undefined)}
         />
       )}
-      {toast && <Toast message={toast} onDone={() => setToast(undefined)} />}
+      {toast && <Toast toast={toast} onDone={() => setToastContent(undefined)} />}
     </div>
   );
 }

@@ -17,6 +17,14 @@ function describe(entry: ChangeEntry) {
       return <>{entry.name} added</>;
     case "personRemoved":
       return <>{entry.name} removed</>;
+    case "personRestored":
+      return <>{entry.name} put back</>;
+    case "expenseRestored":
+      return (
+        <>
+          Restored “{entry.description}” <span className="num">{formatMoney(entry.amount)}</span>
+        </>
+      );
     case "personRenamed":
       return <>{entry.from} renamed to {entry.to}</>;
     case "expenseAdded":

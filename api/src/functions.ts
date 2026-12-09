@@ -160,3 +160,12 @@ route("changePayment", {
       : domain.editPayment(event, req.params.paymentId, body),
   ),
 });
+
+route("restore", {
+  route: "events/{code}/restore",
+  methods: ["POST"],
+  authLevel: "anonymous",
+  handler: mutate((event, _req, body) =>
+    body.participant !== undefined ? domain.restoreParticipant(event, body) : domain.restorePayment(event, body),
+  ),
+});

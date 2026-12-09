@@ -248,3 +248,55 @@ export function deletePayment(event: MassikassiEvent, paymentId: string, ifModif
     now,
   );
 }
+
+/**
+ * Puts back an expense that was just deleted (Undo), exactly as it was: same
+ * id, date and dues. Nothing is divided again, so the numbers come back
+ * unchanged. The dues are checked to add up, so a restore can't unbalance the event.
+ */
+export function restorePayment(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {
+  const value = body.payment as Record<string, unknown> | undefined;
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("Nothing to restore");
+  if (event.payments.length >= LIMITS.maxPayments) throw bad("This event has too many payments");
+  const id = value.id;
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) throw bad("Nothing to restore");
+  // Restoring twice (a double tap on Undo) changes nothing.
+  if (event.payments.some((p) => p.id === id)) return event;
+  const description = text(value, "description", LIMITS.description, "Description");
+  const amount = parseAmount(value.amount);
+  const created = timestamp(value.created, now.toISOString());
+  const known = new Set(event.participants.map((p) => p.id));
+  if (!Array.isArray(value.dues) || value.dues.length === 0) throw bad("Nothing to restore");
+  const dues = value.dues.map((d: unknown) => {
+    const due = d as Record<string, unknown>;
+    const cents = parseAmountInput(due?.amount, true, true);
+    if (typeof due?.participantId !== "string" || !known.has(due.participantId)) {
+      throw new HttpError(409, "Someone in this expense has been removed from the event, so it can't be restored.");
+    }
+    if (typeof due.payer !== "boolean" || cents === undefined) throw bad("Nothing to restore");
+    return { participantId: due.participantId, payer: due.payer, amount: cents };
+  });
+  const sum = (payer: boolean) => dues.filter((d) => d.payer === payer).reduce((a, d) => a + toCents(d.amount), 0);
+  if (sum(true) !== toCents(amount) || sum(false) !== -toCents(amount)) throw bad("Nothing to restore");
+  const payment: Payment = {
+    id,
+    description,
+    amount,
+    created,
+    modified: now.toISOString(),
+    dues,
+    ...(value.split === "custom" ? { split: "custom" as const } : {}),
+  };
+  return logged({ ...event, payments: [...event.payments, payment] }, { kind: "expenseRestored", description, amount }, now);
+}
+
+/** Puts back a person who was just removed (Undo), with the same id. */
+export function restoreParticipant(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {
+  const value = body.participant as Record<string, unknown> | undefined;
+  const id = value?.id;
+  if (typeof id !== "string" || !/^[0-9a-f-]{36}$/.test(id)) throw bad("Nothing to restore");
+  if (event.participants.some((p) => p.id === id)) return event;
+  if (event.participants.length >= LIMITS.maxParticipants) throw bad(`An event can have at most ${LIMITS.maxParticipants} people`);
+  const name = participantName(value as Body, "name", event);
+  return logged({ ...event, participants: [...event.participants, { id, name }] }, { kind: "personRestored", name }, now);
+}

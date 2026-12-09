@@ -1,4 +1,4 @@
-import type { MassikassiEvent } from "../../shared/src/event";
+import type { MassikassiEvent, Participant, Payment } from "../../shared/src/event";
 
 export class ApiError extends Error {
   constructor(
@@ -48,6 +48,9 @@ export const api = {
   removeParticipant: (code: string, id: string) => request("DELETE", `events/${code}/participants/${id}`),
   addPayment: (code: string, body: PaymentInput) => request("POST", `events/${code}/payments`, body),
   editPayment: (code: string, id: string, body: PaymentInput) => request("PUT", `events/${code}/payments/${id}`, body),
+  restorePayment: (code: string, payment: Payment) => request("POST", `events/${code}/restore`, { payment }),
+  restoreParticipant: (code: string, participant: Participant) =>
+    request("POST", `events/${code}/restore`, { participant }),
   deletePayment: (code: string, id: string, ifModified: string) =>
     request("DELETE", `events/${code}/payments/${id}?ifModified=${encodeURIComponent(ifModified)}`),
 };

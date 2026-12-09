@@ -315,3 +315,47 @@ describe("edits made at the same time", () => {
     expect(res.body.error).toMatch(/deleted/);
   });
 });
+
+describe("undo", () => {
+  it("puts a deleted expense back exactly as it was", async () => {
+    const added = await call("POST", `events/${event.id}/payments`, {
+      description: "Groceries",
+      amount: "10",
+      payerIds: [id("Liisa")],
+      shares: { [id("Matti")]: "7", [id("Pekka")]: "3" },
+    });
+    const payment = added.body.payments[0];
+    const before = settle(added.body);
+    await call("DELETE", `events/${event.id}/payments/${payment.id}`);
+    const restored = await call("POST", `events/${event.id}/restore`, { payment });
+    expect(restored.status).toBe(200);
+    expect(restored.body.payments[0]).toMatchObject({ id: payment.id, dues: payment.dues, created: payment.created, split: "custom" });
+    expect(settle(restored.body)).toEqual(before);
+    expect(restored.body.log.at(-1)).toMatchObject({ kind: "expenseRestored", description: "Groceries" });
+    // A second tap on Undo changes nothing.
+    const again = await call("POST", `events/${event.id}/restore`, { payment });
+    expect(again.body.payments).toHaveLength(1);
+  });
+
+  it("refuses dues that don't add up", async () => {
+    const payment = {
+      id: "00000000-0000-4000-8000-000000000000",
+      description: "Fake",
+      amount: 10,
+      created: new Date().toISOString(),
+      dues: [
+        { participantId: id("Liisa"), payer: true, amount: 10 },
+        { participantId: id("Matti"), payer: false, amount: -1 },
+      ],
+    };
+    expect((await call("POST", `events/${event.id}/restore`, { payment })).status).toBe(400);
+  });
+
+  it("puts a removed person back with the same id", async () => {
+    const matti = event.participants.find((p) => p.name === "Matti")!;
+    await call("DELETE", `events/${event.id}/participants/${matti.id}`);
+    const res = await call("POST", `events/${event.id}/restore`, { participant: matti });
+    expect(res.status).toBe(200);
+    expect(res.body.participants.find((p: { id: string }) => p.id === matti.id)?.name).toBe("Matti");
+  });
+});
