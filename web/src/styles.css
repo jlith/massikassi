@@ -630,6 +630,75 @@ button.row:hover {
   color: var(--muted);
 }
 
+/* Shared by: one row per person with their share */
+.shares {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.share {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.share-name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.share-name > span {
+  margin: 0;
+  display: inline;
+  font-size: 0.95rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.share-name input {
+  width: 1.15rem;
+  height: 1.15rem;
+  flex: none;
+  accent-color: var(--brand);
+}
+
+.share.on .share-name {
+  background: var(--brand-soft);
+  border-color: var(--brand);
+  color: var(--brand-strong);
+}
+
+.share-amount {
+  flex: 0 0 7.5rem;
+  width: 7.5rem;
+  text-align: right;
+}
+
+.share:not(.on) .share-amount {
+  opacity: 0.6;
+}
+
+.unallocated {
+  margin: 0.6rem 0.25rem 0;
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -642,4 +711,8 @@ button.row:hover {
   color: var(--bg);
   box-shadow: var(--shadow);
   z-index: 20;
+}
+
+.link + .link {
+  margin-left: 0.75rem;
 }

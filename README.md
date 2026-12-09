@@ -88,6 +88,7 @@ Approved changes from the legacy behaviour:
 How it works:
 
 1. **Dividing a payment.** The amount is rounded to whole cents and divided evenly between the payers (each gets a positive due) and between the people sharing it (each gets a negative due). Leftover cents go one at a time to the first people in the event's participant order.
+   If the user adjusts the shares by hand, those exact amounts are stored instead. They must add up to the amount, and payers still split what they paid as above.
 2. **Settling up.** All dues are added up per person. Then the person who owes the most pays the person who is owed the most, and so on, until everyone is even.
 
 ## How it's built
@@ -114,7 +115,7 @@ All routes are under `/api` and return the whole updated event as JSON.
 | PATCH | `/events/{code}` | Rename it `{ name }` |
 | POST | `/events/{code}/participants` | Add a person `{ name }` |
 | PATCH / DELETE | `/events/{code}/participants/{id}` | Rename a person, or remove one who isn't in any payment |
-| POST | `/events/{code}/payments` | Add a payment `{ description, amount, payerIds, sharerIds, created? }` |
+| POST | `/events/{code}/payments` | Add a payment `{ description, amount, payerIds, sharerIds, created? }`, or with `shares: { participantId: amount }` instead of `sharerIds` for a custom split |
 | PUT / DELETE | `/events/{code}/payments/{id}` | Edit or delete a payment |
 
 ### Security choices

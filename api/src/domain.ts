@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { isReservedName } from "../../shared/src/costSharing";
-import { divideAmong, LIMITS, parseAmountInput, type MassikassiEvent, type Payment } from "../../shared/src/event";
+import { divideAmong, divideCustom, LIMITS, parseAmountInput, toCents, type MassikassiEvent, type Payment } from "../../shared/src/event";
 
 export class HttpError extends Error {
   constructor(
@@ -114,8 +114,29 @@ function paymentFields(event: MassikassiEvent, body: Body) {
   const description = text(body, "description", LIMITS.description, "Description");
   const amount = parseAmount(body.amount);
   const payerIds = ids(body, "payerIds", event, "Paid by");
-  const sharerIds = ids(body, "sharerIds", event, "Shared by");
-  return { description, amount, dues: divideAmong(event.participants, amount, payerIds, sharerIds) };
+  if (body.shares === undefined || body.shares === null) {
+    const sharerIds = ids(body, "sharerIds", event, "Shared by");
+    return { description, amount, split: "equal" as const, dues: divideAmong(event.participants, amount, payerIds, sharerIds) };
+  }
+  const shares = customShares(event, body.shares);
+  const allocated = [...shares.values()].reduce((a, b) => a + b, 0);
+  if (allocated === 0) throw bad(`Pick at least one person for "Shared by"`);
+  if (allocated !== toCents(amount)) throw bad("The shares must add up to the amount");
+  return { description, amount, split: "custom" as const, dues: divideCustom(event.participants, amount, payerIds, shares) };
+}
+
+/** { participantId: amount } -> Map of participantId to cents. */
+function customShares(event: MassikassiEvent, value: unknown): Map<string, number> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw bad("Shares are not valid");
+  const known = new Set(event.participants.map((p) => p.id));
+  const shares = new Map<string, number>();
+  for (const [id, raw] of Object.entries(value)) {
+    if (!known.has(id)) throw bad(`Unknown person in "Shared by"`);
+    const share = parseAmountInput(raw, true);
+    if (share === undefined) throw bad("Each share must be a number with at most two decimals");
+    shares.set(id, toCents(share));
+  }
+  return shares;
 }
 
 export function addPayment(event: MassikassiEvent, body: Body, now = new Date()): MassikassiEvent {

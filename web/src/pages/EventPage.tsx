@@ -13,8 +13,8 @@ import { NotFound } from "./NotFound";
 
 type Tab = "expenses" | "balances" | "people";
 const TABS: Array<[Tab, string]> = [
-  ["expenses", "Expenses"],
   ["balances", "Balances"],
+  ["expenses", "Expenses"],
   ["people", "People"],
 ];
 
@@ -28,7 +28,7 @@ export function EventPage({ code }: { code: string }) {
   const [event, setEvent] = useState<MassikassiEvent>();
   const [loadError, setLoadError] = useState<ApiError>();
   const [toast, setToast] = useState<string>();
-  const [tab, setTab] = useState<Tab>("expenses");
+  const [tab, setTab] = useState<Tab>("balances");
   // undefined = closed, null = new expense, Payment = editing
   const [editing, setEditing] = useState<Payment | null>();
 

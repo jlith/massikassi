@@ -84,6 +84,27 @@ describe("events API", () => {
     expect(res.body.payments).toEqual([]);
   });
 
+  it("stores custom shares exactly as given", async () => {
+    const pay = (body: object) => call("POST", `events/${event.id}/payments`, body);
+    const base = { description: "Dinner", amount: "100", payerIds: [id("Liisa")] };
+    const res = await pay({ ...base, shares: { [id("Liisa")]: "50", [id("Matti")]: "30,5", [id("Pekka")]: "19.50" } });
+    expect(res.status).toBe(200);
+    event = res.body;
+    expect(event.payments[0].split).toBe("custom");
+    expect(event.payments[0].dues.map((d) => d.amount)).toEqual([-50, -30.5, -19.5, 100]);
+    expect(settle(event).resolved).toEqual(["Matti owes 30.5 to Liisa", "Pekka owes 19.5 to Liisa"]);
+
+    // Zero shares are left out of the payment.
+    const zero = await pay({ ...base, shares: { [id("Liisa")]: "0", [id("Matti")]: "100" } });
+    expect(zero.body.payments[1].dues.map((d: { amount: number }) => d.amount)).toEqual([-100, 100]);
+
+    expect((await pay({ ...base, shares: { [id("Matti")]: "99.99" } })).status).toBe(400);
+    expect((await pay({ ...base, shares: { [id("Matti")]: "100.01" } })).status).toBe(400);
+    expect((await pay({ ...base, shares: { [id("Matti")]: "0" } })).status).toBe(400);
+    expect((await pay({ ...base, shares: { [id("Matti")]: "-5", [id("Pekka")]: "105" } })).status).toBe(400);
+    expect((await pay({ ...base, shares: { nope: "100" } })).status).toBe(400);
+  });
+
   it("validates input", async () => {
     const pay = (body: object) => call("POST", `events/${event.id}/payments`, body);
     const ok = { description: "x", amount: "10", payerIds: [id("Liisa")], sharerIds: [id("Matti")] };

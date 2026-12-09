@@ -26,6 +26,11 @@ export interface Payment {
   created: string;
   modified: string;
   dues: StoredDue[];
+  /**
+   * "equal" (default): shares were divided with the legacy algorithm.
+   * "custom": the user set each person's share by hand.
+   */
+  split?: "equal" | "custom";
 }
 
 export interface MassikassiEvent {
@@ -53,13 +58,13 @@ export const LIMITS = {
  * a positive number with at most two decimals. Thousands separators other
  * than spaces are not accepted, because "1,234" would be ambiguous.
  */
-export function parseAmountInput(input: unknown): number | undefined {
+export function parseAmountInput(input: unknown, allowZero = false): number | undefined {
   if (typeof input === "number") input = String(input);
   if (typeof input !== "string") return undefined;
   const raw = input.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
   if (!/^\d+(\.\d{1,2})?$/.test(raw)) return undefined;
   const amount = Number(raw);
-  return amount > 0 ? amount : undefined;
+  return amount > 0 || (allowZero && amount === 0) ? amount : undefined;
 }
 
 /** Payments newest first, as the legacy API returned them (ORDER BY created DESC). */
@@ -82,6 +87,30 @@ export function divideAmong(
     ...participants.filter((p) => sharerIds.includes(p.id)).map((p) => ({ id: p.id, name: p.name, payer: false })),
   ];
   return dividePayment({ amount, dues }).map((d) => ({ participantId: d.id, payer: d.payer, amount: d.amount }));
+}
+
+/** Whole cents from an amount in currency units. */
+export const toCents = (units: number) => Math.round(units * 100);
+
+/**
+ * Builds the dues for a payment whose shares the user set by hand.
+ * `shares` maps participant id to cents; people with 0 cents are left out.
+ * The shares must add up to the amount. Payers still split what they paid
+ * with the legacy algorithm. Order: sharers, then payers, as in divideAmong.
+ */
+export function divideCustom(
+  participants: ReadonlyArray<Participant>,
+  amount: number,
+  payerIds: ReadonlyArray<string>,
+  shares: ReadonlyMap<string, number>,
+): StoredDue[] {
+  const total = [...shares.values()].reduce((a, b) => a + b, 0);
+  if (total !== toCents(amount)) throw new Error("Shares must add up to the amount");
+  const sharers: StoredDue[] = participants
+    .filter((p) => (shares.get(p.id) ?? 0) > 0)
+    .map((p) => ({ participantId: p.id, payer: false, amount: -(shares.get(p.id)! / 100) }));
+  const payers = divideAmong(participants, amount, payerIds, []);
+  return [...sharers, ...payers];
 }
 
 export function toResolvable(event: MassikassiEvent): ResolvablePayment[] {

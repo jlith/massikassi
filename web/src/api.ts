@@ -29,7 +29,10 @@ export interface PaymentInput {
   description: string;
   amount: string;
   payerIds: string[];
-  sharerIds: string[];
+  /** Equal split between these people... */
+  sharerIds?: string[];
+  /** ...or each person's share set by hand, by participant id. */
+  shares?: Record<string, string>;
   created?: string;
 }
 
