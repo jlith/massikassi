@@ -8,10 +8,9 @@ import {
   type Payment,
 } from "../../../shared/src/event";
 import { api, type PaymentInput } from "../api";
-import { decimalSeparator, formatAmountInput, formatCents, formatMoney, fromDateInput, toDateInput } from "../format";
+import { decimalSeparator, formatAmountInput, sortByName, formatCents, formatMoney, fromDateInput, toDateInput } from "../format";
 import type { Mutate } from "../pages/EventPage";
 
-const payerKey = (code: string) => `massikassi.payer.${code}`;
 
 function PersonToggle({
   label,
@@ -63,7 +62,10 @@ export function ExpenseSheet({
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const amountId = useId();
+  // Algorithms always get event.participants in its stored order (it decides
+  // who gets leftover cents); the lists below only show it sorted by name.
   const people = event.participants;
+  const listed = sortByName(people);
   const everyone = people.map((p) => p.id);
 
   const [description, setDescription] = useState(payment?.description ?? "");
@@ -73,11 +75,10 @@ export function ExpenseSheet({
   const [amount, setAmount] = useState(payment ? formatAmountInput(Math.abs(payment.amount)) : "");
   const [base] = useState(() => payment?.created ?? new Date().toISOString());
   const [created, setCreated] = useState(toDateInput(base));
-  const [payerIds, setPayerIds] = useState<string[]>(() => {
-    if (payment) return payment.dues.filter((d) => d.payer).map((d) => d.participantId);
-    const remembered = localStorage.getItem(payerKey(event.id));
-    return [remembered && everyone.includes(remembered) ? remembered : everyone[0]];
-  });
+  // No payer is picked in advance: the user always chooses who paid.
+  const [payerIds, setPayerIds] = useState<string[]>(() =>
+    payment ? payment.dues.filter((d) => d.payer).map((d) => d.participantId) : [],
+  );
   const [sharerIds, setSharerIds] = useState<string[]>(() =>
     payment ? payment.dues.filter((d) => !d.payer).map((d) => d.participantId) : everyone,
   );
@@ -99,7 +100,7 @@ export function ExpenseSheet({
 
   // Equal split preview, using exactly the same division the server stores.
   const equal = useMemo(() => {
-    if (parsedAmount === undefined || payerIds.length === 0) return undefined;
+    if (parsedAmount === undefined) return undefined;
     const dues = divideAmong(people, parsedAmount, payerIds, sharerIds);
     return {
       paid: new Map(dues.filter((d) => d.payer).map((d) => [d.participantId, d.amount])),
@@ -154,7 +155,7 @@ export function ExpenseSheet({
     e.preventDefault();
     if (!description.trim()) return setError("Write what the expense was");
     if (parsedAmount === undefined) return setError(`Enter the amount as a number, e.g. 12${decimalSeparator()}50`);
-    if (payerIds.length === 0) return setError("Pick who paid");
+    if (payerIds.length === 0) return setError(negative ? "Pick who received it" : "Pick who paid");
     if (sharerIds.length === 0) return setError("Pick who the expense is shared by");
     if (custom && invalidShare) return setError("Each share must be a number with at most two decimals");
     if (unallocated !== 0) return setError("The shares must add up to the amount");
@@ -176,7 +177,6 @@ export function ExpenseSheet({
     );
     setBusy(false);
     if (updated) {
-      if (payerIds.length === 1) localStorage.setItem(payerKey(event.id), payerIds[0]);
       onClose();
       if (!payment) onAdded(updated);
     }
@@ -264,7 +264,7 @@ export function ExpenseSheet({
         <fieldset>
           <legend>{negative ? "Received by" : "Paid by"}</legend>
           <div className="toggles">
-            {people.map((p) => (
+            {listed.map((p) => (
               <PersonToggle
                 key={p.id}
                 label={p.name}
@@ -289,7 +289,7 @@ export function ExpenseSheet({
             </button>
           </legend>
           <ul className="shares">
-            {people.map((p) => {
+            {listed.map((p) => {
               const on = sharerIds.includes(p.id);
               const value = custom
                 ? (custom[p.id] ?? "")

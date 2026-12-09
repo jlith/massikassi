@@ -1,10 +1,14 @@
 import { paymentsNewestFirst, type MassikassiEvent, type Payment } from "../../../shared/src/event";
-import { formatDate, formatMoney } from "../format";
+import { formatDate, formatMoney, sortByName } from "../format";
 
 function summary(event: MassikassiEvent, payment: Payment): string {
-  const name = (id: string) => event.participants.find((p) => p.id === id)?.name ?? "?";
-  const payers = payment.dues.filter((d) => d.payer).map((d) => name(d.participantId));
-  const sharers = payment.dues.filter((d) => !d.payer).map((d) => name(d.participantId));
+  const people = sortByName(event.participants);
+  const names = (payer: boolean) => {
+    const ids = new Set(payment.dues.filter((d) => d.payer === payer).map((d) => d.participantId));
+    return people.filter((p) => ids.has(p.id)).map((p) => p.name);
+  };
+  const payers = names(true);
+  const sharers = names(false);
   const everyone = sharers.length === event.participants.length && event.participants.length > 2;
   const split = everyone ? "everyone" : sharers.length > 3 ? `${sharers.length} people` : sharers.join(", ");
   return `${payers.join(" & ")} ${payment.amount < 0 ? "received" : "paid"} · for ${split}${payment.split === "custom" ? " (custom split)" : ""}`;

@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import type { Resolution } from "../../../shared/src/costSharing";
 import { LIMITS, type MassikassiEvent, type Participant } from "../../../shared/src/event";
 import { api } from "../api";
-import { formatCents, initials } from "../format";
+import { formatCents, initials, sortByName } from "../format";
 import type { Mutate } from "../pages/EventPage";
 
 function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; person: Participant; cents: number; mutate: Mutate }) {
@@ -92,7 +92,7 @@ export function PeopleView({ event, resolution, mutate }: { event: MassikassiEve
         <span className="muted">{event.participants.length}</span>
       </div>
       <ul className="list card">
-        {event.participants.map((p) => (
+        {sortByName(event.participants).map((p) => (
           <PersonRow key={p.id} event={event} person={p} cents={byName.get(p.name) ?? 0} mutate={mutate} />
         ))}
       </ul>
