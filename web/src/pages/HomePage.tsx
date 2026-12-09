@@ -42,7 +42,7 @@ export function HomePage() {
         </div>
         <h1>Share costs with your group</h1>
         <p className="lead">
-          Trips, cabins, flatmates, parties. Write down who paid what and Massikassi tells everyone who owes whom. No
+          Trips, cabins, flatmates, parties. Write down who paid what and MASSIKASSI tells everyone who owes whom. No
           sign-up: everyone with the link can join in.
         </p>
       </header>

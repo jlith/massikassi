@@ -23,7 +23,7 @@ export function EventHeader({
     const url = window.location.href;
     if (navigator.share) {
       try {
-        await navigator.share({ title: event.name, text: `Join "${event.name}" on Massikassi`, url });
+        await navigator.share({ title: event.name, text: `Join "${event.name}" on MASSIKASSI`, url });
         return;
       } catch (e) {
         if ((e as Error).name === "AbortError") return;

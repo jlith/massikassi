@@ -31,7 +31,7 @@ export function ExpenseList({
         <p className="muted">
           {event.participants.length < 2
             ? "Add the people in your group on the People tab, then add the first expense."
-            : "Add the first expense and Massikassi works out who owes whom."}
+            : "Add the first expense and MASSIKASSI works out who owes whom."}
         </p>
         <button className="button primary" onClick={onAdd}>
           Add expense

@@ -11,7 +11,7 @@ export function Logo({ small }: { small?: boolean }) {
       }}
     >
       <img src="/favicon.svg" alt="" width={small ? 28 : 40} height={small ? 28 : 40} />
-      <span>Massikassi</span>
+      <span>MASSIKASSI</span>
     </a>
   );
 }

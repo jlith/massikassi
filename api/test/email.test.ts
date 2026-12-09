@@ -26,7 +26,7 @@ describe("sendEmail", () => {
       {
         senderAddress: "DoNotReply@example.azurecomm.net",
         recipients: { to: [{ address: "a@example.com" }] },
-        content: { subject: "Your Massikassi event: Trip", plainText: expect.stringContaining("https://x/e/1") },
+        content: { subject: "Your MASSIKASSI event: Trip", plainText: expect.stringContaining("https://x/e/1") },
       },
     ]);
   });

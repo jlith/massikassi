@@ -2,7 +2,7 @@
   "name": "massikassi-api",
   "private": true,
   "version": "2.0.0",
-  "description": "Massikassi API: Azure Functions (Node.js, v4 programming model)",
+  "description": "MASSIKASSI API: Azure Functions (Node.js, v4 programming model)",
   "main": "dist/api/src/index.js",
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

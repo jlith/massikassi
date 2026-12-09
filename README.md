@@ -1,6 +1,6 @@
-# Massikassi
+# MASSIKASSI
 
-Share costs with a group. Write down who paid what, and Massikassi works out who owes whom. There are no accounts: an event is reached through its link.
+Share costs with a group. Write down who paid what, and MASSIKASSI works out who owes whom. There are no accounts: an event is reached through its link.
 
 This is a rebuild of the original massikassi app (kept for reference in [`legacy/`](legacy/)) on a modern stack that will run on Azure:
 
