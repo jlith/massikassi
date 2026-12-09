@@ -3,22 +3,24 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { divideAmong, settle, type MassikassiEvent } from "../../shared/src/event";
 import * as domain from "../src/domain";
 import { routes } from "../src/functions";
-import { expenseDate, MODERN_VERSION, TOOLS } from "../src/mcp";
+import { eventCodeFrom, expenseDate, MODERN_VERSION, toolsFor } from "../src/mcp";
 import { MemoryEventStore, setStore } from "../src/store";
 
 const mcpRoute = routes.find((r) => r.name === "mcp")!;
+const generalRoute = routes.find((r) => r.name === "mcpGeneral")!;
 let store: MemoryEventStore;
 let event: MassikassiEvent;
 
-async function post(code: string, body: unknown, headers: Record<string, string> = {}, method = "POST") {
+/** code null = the general address /api/mcp. */
+async function post(code: string | null, body: unknown, headers: Record<string, string> = {}, method = "POST") {
   const request = new HttpRequest({
-    url: `https://massikassi.example/api/mcp/${code}`,
+    url: code === null ? "https://massikassi.example/api/mcp" : `https://massikassi.example/api/mcp/${code}`,
     method,
-    params: { code },
+    params: code === null ? {} : { code },
     headers: { "content-type": "application/json", accept: "application/json, text/event-stream", ...headers },
     body: body === undefined ? undefined : { string: typeof body === "string" ? body : JSON.stringify(body) },
   });
-  const res = await mcpRoute.handler(request, new InvocationContext({ functionName: "mcp", logHandler: () => {} }));
+  const res = await (code === null ? generalRoute : mcpRoute).handler(request, new InvocationContext({ functionName: "mcp", logHandler: () => {} }));
   return { status: res.status ?? 200, body: (res as { jsonBody?: any }).jsonBody, headers: (res.headers ?? {}) as Record<string, string> };
 }
 
@@ -269,10 +271,26 @@ describe("MCP tools", () => {
 
 describe("tool definitions and dates", () => {
   it("has a deterministic list with valid schemas", () => {
-    for (const tool of TOOLS) {
-      expect(tool.inputSchema.type).toBe("object");
-      expect(tool.name).toMatch(/^[a-z_]+$/);
+    for (const general of [true, false]) {
+      for (const tool of toolsFor(general)) {
+        expect(tool.inputSchema.type).toBe("object");
+        expect(tool.name).toMatch(/^[a-z_]+$/);
+        expect(tool.inputSchema.properties.event).toBeDefined();
+        expect(tool.inputSchema.required.includes("event")).toBe(general);
+      }
     }
+  });
+
+  it("reads the event from a link, an MCP address or a bare code", () => {
+    const code = "AbCdEfGhIjKlMnOpQrStUv";
+    expect(eventCodeFrom(code, undefined)).toBe(code);
+    expect(eventCodeFrom(` https://kind-sand.azurestaticapps.net/e/${code} `, undefined)).toBe(code);
+    expect(eventCodeFrom(`https://x.example/e/${code}?tab=balances`, undefined)).toBe(code);
+    expect(eventCodeFrom(`https://x.example/api/mcp/${code}`, undefined)).toBe(code);
+    expect(eventCodeFrom(undefined, code)).toBe(code);
+    expect(() => eventCodeFrom(undefined, undefined)).toThrow(/event/);
+    expect(() => eventCodeFrom("https://x.example/e/short", undefined)).toThrow(/not a MASSIKASSI event link/);
+    expect(() => eventCodeFrom(`https://x.example/e/${code}x`, undefined)).toThrow();
   });
 
   it("stores a bare date at noon UTC and checks it", () => {
@@ -282,5 +300,47 @@ describe("tool definitions and dates", () => {
     expect(expenseDate(undefined, now)).toBeUndefined();
     expect(() => expenseDate("2026-02-30", now)).toThrow();
     expect(() => expenseDate("yesterday", now)).toThrow();
+  });
+});
+
+describe("MCP general address (one connector, many events)", () => {
+  const general = (method: string, params?: unknown) =>
+    post(null, { jsonrpc: "2.0", id: nextId++, method, ...(params ? { params } : {}) }, { "mcp-protocol-version": "2025-06-18" });
+  const tool = async (name: string, args: unknown) => (await general("tools/call", { name, arguments: args })).body.result;
+
+  it("connects without an event and needs one in every tool", async () => {
+    const init = await general("initialize", { protocolVersion: "2025-06-18", capabilities: {} });
+    expect(init.status).toBe(200);
+    expect(init.body.result.instructions).toMatch(/ask/i);
+    const list = await general("tools/list");
+    expect(list.body.result.tools.every((t: any) => t.inputSchema.required.includes("event"))).toBe(true);
+    const missing = await tool("get_event", {});
+    expect(missing.isError).toBe(true);
+    expect(missing.content[0].text).toMatch(/link/);
+  });
+
+  it("works with two events through their links", async () => {
+    const other = await store.create(domain.createEvent({ name: "Sauna night", creatorName: "Ville" }));
+    const link = (code: string) => `https://massikassi.example/e/${code}`;
+    const cabin = await tool("get_event", { event: link(event.id) });
+    expect(cabin.structuredContent).toMatchObject({ event: "Cabin trip", link: link(event.id) });
+    const added = await tool("add_expense", { event: other.id, description: "Beer", amount: 12, paid_by: ["Ville"], shared_by: ["Ville"] });
+    expect(added.isError).toBe(false);
+    expect((await store.get(other.id))!.payments).toHaveLength(1);
+    expect((await store.get(event.id))!.payments).toHaveLength(0);
+    expect((await tool("add_person", { event: link(other.id), name: "Anna" })).structuredContent.people).toEqual(["Ville", "Anna"]);
+  });
+
+  it("says so when the link leads nowhere", async () => {
+    const res = await tool("add_person", { event: "https://massikassi.example/e/AAAAAAAAAAAAAAAAAAAAAA", name: "X" });
+    expect(res.isError).toBe(true);
+    expect(res.content[0].text).toMatch(/no event with that link/);
+    expect((await tool("get_event", { event: "AAAAAAAAAAAAAAAAAAAAAA" })).content[0].text).toMatch(/no event with that link/);
+  });
+
+  it("lets an event's own address use another event when asked", async () => {
+    const other = await store.create(domain.createEvent({ name: "Sauna night", creatorName: "Ville" }));
+    expect((await callTool("get_event", {})).structuredContent.event).toBe("Cabin trip");
+    expect((await callTool("get_event", { event: other.id })).structuredContent.event).toBe("Sauna night");
   });
 });

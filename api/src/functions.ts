@@ -172,14 +172,12 @@ route("restore", {
 });
 
 /**
- * MCP endpoint for AI tools: one event per URL, the event code being the key
- * just like in the event link. See mcp.ts.
+ * MCP endpoint for AI tools. See mcp.ts. /mcp serves every event (each tool
+ * takes the event's link), /mcp/{code} one event. The event code is the key,
+ * just like in the event link.
  */
-route("mcp", {
-  route: "mcp/{code}",
-  methods: ["POST", "GET", "DELETE"],
-  authLevel: "anonymous",
-  handler: async (request, context) => {
+function mcpHandler(general: boolean): HttpHandler {
+  return async (request, context) => {
     try {
       const body = request.method === "POST" ? await request.text() : "";
       if (body.length > MAX_BODY_BYTES) return json(413, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request is too large" } });
@@ -188,7 +186,7 @@ route("mcp", {
           method: request.method,
           header: (name) => request.headers.get(name),
           body,
-          code: request.params.code ?? "",
+          code: general ? undefined : (request.params.code ?? ""),
           appUrl: baseUrl(request),
         },
         getStore(),
@@ -202,5 +200,8 @@ route("mcp", {
       context.error(e);
       return json(500, { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Something went wrong. Please try again." } });
     }
-  },
-});
+  };
+}
+
+route("mcpGeneral", { route: "mcp", methods: ["POST", "GET", "DELETE"], authLevel: "anonymous", handler: mcpHandler(true) });
+route("mcp", { route: "mcp/{code}", methods: ["POST", "GET", "DELETE"], authLevel: "anonymous", handler: mcpHandler(false) });
