@@ -84,7 +84,7 @@
 
 /* ---------- Ink outline layer ---------- */
 
-:root[data-theme="comic"] :is(.card, .button, .tab, .toggle, .share-name) {
+:root[data-theme="comic"] :is(.card, .button, .tab, .toggle, .share-name, .sign-button) {
   isolation: isolate;
   background: transparent;
   border-color: transparent;
@@ -93,11 +93,11 @@
   --edge: var(--wobble);
 }
 
-:root[data-theme="comic"] :is(.card:not(.locale-menu), .button:not(.fab), .tab, .share-name) {
+:root[data-theme="comic"] :is(.card:not(.locale-menu), .button:not(.fab), .tab, .share-name, .sign-button) {
   position: relative;
 }
 
-:root[data-theme="comic"] :is(.card, .button, .tab, .toggle, .share-name)::before {
+:root[data-theme="comic"] :is(.card, .button, .tab, .toggle, .share-name, .sign-button)::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -412,6 +412,44 @@
 :root[data-theme="comic"] .unallocated {
   color: var(--ink);
   text-decoration: underline wavy;
+}
+
+/* The +/− sign in front of the amount: an inked key, filled black when negative.
+   The sign itself is painted as thick brush strokes on the outline layer (so it wobbles too);
+   the button text stays for screen readers and is only made transparent. */
+:root[data-theme="comic"] .sign-button {
+  --edge: var(--wobble-small);
+  --stroke: var(--ink);
+  min-width: 3rem;
+  color: transparent;
+  --fill:
+    linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat,
+    linear-gradient(var(--stroke), var(--stroke)) center / 4px 18px no-repeat,
+    var(--white);
+}
+
+:root[data-theme="comic"] .sign-button:hover {
+  --fill:
+    linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat,
+    linear-gradient(var(--stroke), var(--stroke)) center / 4px 18px no-repeat,
+    var(--brand-soft);
+}
+
+:root[data-theme="comic"] .sign-button.negative,
+:root[data-theme="comic"] .sign-button.negative:hover {
+  --stroke: var(--white);
+  --fill: linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat, var(--ink);
+}
+
+:root[data-theme="comic"] .sign-button.negative::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  transform: translate(4px, 4px);
+  background: var(--dots-mid);
+  border-radius: var(--edge);
 }
 
 /* ---------- Expense sheet ---------- */
