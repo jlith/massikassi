@@ -107,6 +107,7 @@ export function removeParticipant(event: MassikassiEvent, participantId: string)
   if (event.payments.some((pay) => pay.dues.some((d) => d.participantId === participantId))) {
     throw new HttpError(409, "This person is part of a payment. Remove them from those payments first.");
   }
+  if (event.participants.length === 1) throw new HttpError(409, "An event needs at least one person");
   return { ...event, participants: event.participants.filter((p) => p.id !== participantId) };
 }
 

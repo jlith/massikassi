@@ -138,8 +138,16 @@ describe("events API", () => {
       })
     ).body;
     expect((await call("DELETE", `events/${event.id}/participants/${id("Matti")}`)).status).toBe(409);
+    // Liisa only paid and Matti only shared: both count as linked.
+    expect((await call("DELETE", `events/${event.id}/participants/${id("Liisa")}`)).status).toBe(409);
     const res = await call("DELETE", `events/${event.id}/participants/${id("Pekka")}`);
     expect(res.body.participants.map((p: { name: string }) => p.name)).toEqual(["Liisa", "Matti"]);
+    expect((await call("DELETE", `events/${event.id}/participants/nope`)).status).toBe(404);
+  });
+
+  it("keeps at least one person in an event", async () => {
+    for (const name of ["Matti", "Pekka"]) await call("DELETE", `events/${event.id}/participants/${id(name)}`);
+    expect((await call("DELETE", `events/${event.id}/participants/${id("Liisa")}`)).status).toBe(409);
   });
 
   it("renames the event and people", async () => {

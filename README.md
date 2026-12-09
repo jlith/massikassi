@@ -114,7 +114,7 @@ All routes are under `/api` and return the whole updated event as JSON.
 | GET | `/events/{code}` | Get an event |
 | PATCH | `/events/{code}` | Rename it `{ name }` |
 | POST | `/events/{code}/participants` | Add a person `{ name }` |
-| PATCH / DELETE | `/events/{code}/participants/{id}` | Rename a person, or remove one who isn't in any payment |
+| PATCH / DELETE | `/events/{code}/participants/{id}` | Rename a person, or remove one who isn't in any payment as payer or sharer (an event keeps at least one person) |
 | POST | `/events/{code}/payments` | Add a payment `{ description, amount, payerIds, sharerIds, created? }`, or with `shares: { participantId: amount }` instead of `sharerIds` for a custom split |
 | PUT / DELETE | `/events/{code}/payments/{id}` | Edit or delete a payment |
 

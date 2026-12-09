@@ -747,3 +747,7 @@ button.row:hover {
   padding: 0.45rem 0.6rem;
   max-width: 100%;
 }
+
+.icon-button.danger:hover {
+  color: var(--danger);
+}

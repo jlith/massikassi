@@ -8,7 +8,9 @@ import type { Mutate } from "../pages/EventPage";
 function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; person: Participant; cents: number; mutate: Mutate }) {
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(person.name);
+  // Same rule as the API: only people who are in no expense at all (as payer or sharer) can be removed.
   const inPayments = event.payments.some((p) => p.dues.some((d) => d.participantId === person.id));
+  const canRemove = !inPayments && event.participants.length > 1;
 
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -28,15 +30,6 @@ function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; p
             autoFocus
           />
           <button className="button primary small">Save</button>
-          {!inPayments && (
-            <button
-              type="button"
-              className="button small danger"
-              onClick={() => mutate(() => api.removeParticipant(event.id, person.id))}
-            >
-              Remove
-            </button>
-          )}
           <button type="button" className="button small ghost" onClick={() => setEditing(false)}>
             Cancel
           </button>
@@ -54,10 +47,24 @@ function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; p
         {cents > 0 ? "+" : ""}
         {formatCents(cents)}
       </span>
+      {canRemove && (
+        <button
+          className="icon-button danger"
+          aria-label={`Remove ${person.name}`}
+          title="Remove from this event"
+          onClick={() => {
+            if (window.confirm(`Remove ${person.name} from this event?`)) {
+              mutate(() => api.removeParticipant(event.id, person.id));
+            }
+          }}
+        >
+          🗑
+        </button>
+      )}
       <button
         className="icon-button"
-        aria-label={`Edit ${person.name}`}
-        title="Rename or remove"
+        aria-label={`Rename ${person.name}`}
+        title="Rename"
         onClick={() => {
           setName(person.name);
           setEditing(true);
@@ -89,6 +96,7 @@ export function PeopleView({ event, resolution, mutate }: { event: MassikassiEve
           <PersonRow key={p.id} event={event} person={p} cents={byName.get(p.name) ?? 0} mutate={mutate} />
         ))}
       </ul>
+      <p className="hint muted">People who aren't part of any expense can be removed.</p>
       <form className="inline-form" onSubmit={add}>
         <input
           aria-label="New person's name"
