@@ -319,8 +319,12 @@ input[type="date"]::-webkit-date-and-time-value {
   color: var(--on-brand);
 }
 
-.button.primary:hover {
-  background: var(--brand-strong);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  .button.primary:hover {
+    background: var(--brand-strong);
+  }
 }
 
 .button.small {
@@ -358,9 +362,13 @@ input[type="date"]::-webkit-date-and-time-value {
   border-radius: 999px;
 }
 
-.icon-button:hover {
-  background: var(--brand-soft);
-  color: var(--text);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  .icon-button:hover {
+    background: var(--brand-soft);
+    color: var(--text);
+  }
 }
 
 .link {
@@ -415,8 +423,12 @@ button.row {
   cursor: pointer;
 }
 
-button.row:hover {
-  background: var(--brand-soft);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  button.row:hover {
+    background: var(--brand-soft);
+  }
 }
 
 .row-main {
@@ -804,8 +816,12 @@ button.row:hover {
 
 
 
-.icon-button.danger:hover {
-  color: var(--danger);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  .icon-button.danger:hover {
+    color: var(--danger);
+  }
 }
 
 /* Menus open below the whole group and line up with its right edge, so they stay on screen */

@@ -220,16 +220,24 @@
   color: var(--white);
 }
 
-:root[data-theme="comic"] .button.primary:hover {
-  background: transparent;
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  :root[data-theme="comic"] .button.primary:hover {
+    background: transparent;
+  }
 }
 
 :root[data-theme="comic"] .button.ghost::before {
   border-style: dashed;
 }
 
-:root[data-theme="comic"] .button:not(.primary):hover {
-  --fill: var(--brand-soft);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  :root[data-theme="comic"] .button:not(.primary):hover {
+    --fill: var(--brand-soft);
+  }
 }
 
 :root[data-theme="comic"] .fab {
@@ -239,8 +247,12 @@
   box-shadow: none;
 }
 
-:root[data-theme="comic"] .icon-button:hover {
-  background: var(--dots-light), var(--white);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  :root[data-theme="comic"] .icon-button:hover {
+    background: var(--dots-light), var(--white);
+  }
 }
 
 :root[data-theme="comic"] .link {
@@ -298,9 +310,13 @@
     top / 100% 2px no-repeat;
 }
 
-:root[data-theme="comic"] button.row:hover {
-  background: var(--dots-light);
-  background-clip: content-box;
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  :root[data-theme="comic"] button.row:hover {
+    background: var(--dots-light);
+    background-clip: content-box;
+  }
 }
 
 :root[data-theme="comic"] .row-main strong {
@@ -420,17 +436,25 @@
     var(--white);
 }
 
-:root[data-theme="comic"] .sign-button:hover {
-  --fill:
-    linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat,
-    linear-gradient(var(--stroke), var(--stroke)) center / 4px 18px no-repeat,
-    var(--brand-soft);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  :root[data-theme="comic"] .sign-button:hover {
+    --fill:
+      linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat,
+      linear-gradient(var(--stroke), var(--stroke)) center / 4px 18px no-repeat,
+      var(--brand-soft);
+  }
 }
 
 :root[data-theme="comic"] .sign-button.negative,
-:root[data-theme="comic"] .sign-button.negative:hover {
-  --stroke: var(--white);
-  --fill: linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat, var(--ink);
+
+/* Hover only where there is one: on touch screens :hover sticks after a tap */
+@media (hover: hover) {
+  :root[data-theme="comic"] .sign-button.negative:hover {
+    --stroke: var(--white);
+    --fill: linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat, var(--ink);
+  }
 }
 
 :root[data-theme="comic"] .sign-button.negative::after {
