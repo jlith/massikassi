@@ -158,6 +158,15 @@ a {
   font-size: 1.05rem;
 }
 
+/* The original pixel-art money bag: keep its pixels sharp when scaled up */
+.logo-icon {
+  image-rendering: pixelated;
+}
+
+.wordmark {
+  display: block;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -801,6 +810,10 @@ button.row:hover {
 }
 
 /* Menus open below the whole group and line up with its right edge, so they stay on screen */
+.topbar-actions .button {
+  white-space: nowrap;
+}
+
 .topbar-actions {
   position: relative;
   display: flex;
