@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { memo, useState, type FormEvent } from "react";
 import type { Resolution } from "../../../shared/src/costSharing";
 import { LIMITS, type MassikassiEvent, type Participant } from "../../../shared/src/event";
 import { api } from "../api";
@@ -87,7 +87,7 @@ function PersonRow({
   );
 }
 
-export function PeopleView({
+export const PeopleView = memo(function PeopleView({
   event,
   resolution,
   mutate,
@@ -135,4 +135,4 @@ export function PeopleView({
       </form>
     </>
   );
-}
+});

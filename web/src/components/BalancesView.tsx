@@ -1,11 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { memo, useEffect, useId, useState } from "react";
 import type { Resolution, Transfer } from "../../../shared/src/costSharing";
 import type { MassikassiEvent } from "../../../shared/src/event";
 import { formatCents, compareNames, sortByName } from "../format";
 import { getFocusPerson, setFocusPerson } from "../recent";
 import { MoneyTotals } from "./MoneyTotals";
 
-export function BalancesView({
+export const BalancesView = memo(function BalancesView({
   event,
   resolution,
   onAddPeople,
@@ -148,4 +148,4 @@ export function BalancesView({
       <p className="hint muted">Plus means the group owes them money, minus means they owe the group.</p>
     </>
   );
-}
+});

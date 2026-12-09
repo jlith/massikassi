@@ -1,16 +1,16 @@
+import { memo } from "react";
 import { paymentsNewestFirst, type MassikassiEvent, type Payment } from "../../../shared/src/event";
 import { formatDate, formatMoney, sortByName } from "../format";
 import { MoneyTotals } from "./MoneyTotals";
 
 /** A settle-up payment: who paid whom back. */
-function settlementNames(event: MassikassiEvent, payment: Payment) {
+function settlementLabel(event: MassikassiEvent, payment: Payment) {
   const name = (payer: boolean) =>
     event.participants.find((p) => p.id === payment.dues.find((d) => d.payer === payer)?.participantId)?.name ?? "?";
-  return { from: name(true), to: name(false) };
+  return `${name(true)} → ${name(false)}`;
 }
 
-function summary(event: MassikassiEvent, payment: Payment): string {
-  const people = sortByName(event.participants);
+function summary(event: MassikassiEvent, people: ReadonlyArray<{ id: string; name: string }>, payment: Payment): string {
   const names = (payer: boolean) => {
     const ids = new Set(payment.dues.filter((d) => d.payer === payer).map((d) => d.participantId));
     return people.filter((p) => ids.has(p.id)).map((p) => p.name);
@@ -22,7 +22,8 @@ function summary(event: MassikassiEvent, payment: Payment): string {
   return `${payers.join(" & ")} ${payment.amount < 0 ? "received" : "paid"} · for ${split}${payment.split === "custom" ? " (custom split)" : ""}`;
 }
 
-export function ExpenseList({
+/** Memoised: switching tabs on a phone doesn't need to rebuild the whole list. */
+export const ExpenseList = memo(function ExpenseList({
   event,
   highlight,
   onOpen,
@@ -57,6 +58,7 @@ export function ExpenseList({
       </div>
     );
   }
+  const people = sortByName(event.participants);
   return (
     <>
       <div className="section-head">
@@ -77,15 +79,13 @@ export function ExpenseList({
             >
               {payment.settlement ? (
                 <span className="row-main">
-                  <strong>
-                    {settlementNames(event, payment).from} → {settlementNames(event, payment).to}
-                  </strong>
+                  <strong>{settlementLabel(event, payment)}</strong>
                   <small className="muted">Paid back</small>
                 </span>
               ) : (
                 <span className="row-main">
                   <strong>{payment.description}</strong>
-                  <small className="muted">{summary(event, payment)}</small>
+                  <small className="muted">{summary(event, people, payment)}</small>
                 </span>
               )}
               <span className="row-end">
@@ -98,4 +98,4 @@ export function ExpenseList({
       </ul>
     </>
   );
-}
+});

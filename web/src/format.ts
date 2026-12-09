@@ -35,6 +35,12 @@ export const formatDate = (iso: string) =>
     new Date(iso),
   );
 
+/** Date and time of a change log entry, e.g. "9 Dec, 14:31". */
+export const formatLogTime = (iso: string) =>
+  cached("logTime", (l) => new Intl.DateTimeFormat(l, { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" })).format(
+    new Date(iso),
+  );
+
 /** ISO timestamp -> value for <input type="date"> in local time. */
 export function toDateInput(iso: string): string {
   const d = new Date(iso);
