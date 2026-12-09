@@ -26,14 +26,13 @@ This is a rebuild of the original massikassi app (kept for reference in [`legacy
 ### First time
 
 ```bash
-npm run install:all                                       # installs the root, api/ and web/ packages
-cp api/local.settings.example.json api/local.settings.json  # local settings for the API
-npm run cosmos                                            # starts the Cosmos DB emulator in Docker
+npm run install:all   # installs the root, api/ and web/ packages and creates api/local.settings.json
+npm run cosmos        # starts the Cosmos DB emulator in Docker
 ```
 
 The emulator takes a few seconds to start. It's ready when <http://localhost:8080/ready> answers. Its Data Explorer is at <http://localhost:1234>.
 
-The settings file points the API at the emulator with the emulator's well-known public key, which isn't a secret. The API creates the `massikassi` database and `events` container on first use.
+`api/local.settings.json` is the Functions host's local settings file. It isn't committed, so it's created from `api/local.settings.example.json` the first time you run `install:all` or `dev`, and your own edits to it are kept. It points the API at the emulator with the emulator's well-known public key, which isn't a secret. The API creates the `massikassi` database and `events` container on first use.
 
 ### Every time
 
