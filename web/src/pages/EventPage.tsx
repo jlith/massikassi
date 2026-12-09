@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MassikassiEvent, Payment } from "../../../shared/src/event";
 import { settle } from "../../../shared/src/event";
 import { api, ApiError } from "../api";
+import { ChangeLog } from "../components/ChangeLog";
 import { BalancesView } from "../components/BalancesView";
 import { EventHeader } from "../components/EventHeader";
 import { ExpenseList } from "../components/ExpenseList";
@@ -36,6 +37,7 @@ export function EventPage({ code }: { code: string }) {
   const [editing, setEditing] = useState<Payment | null>();
   // The expense that was just added, highlighted briefly in the list.
   const [justAdded, setJustAdded] = useState<string>();
+  const firstLoad = useRef(true);
 
   useEffect(() => {
     if (!justAdded) return;
@@ -50,9 +52,18 @@ export function EventPage({ code }: { code: string }) {
     setTab("expenses"); // on phones, show the list with the new expense
   }
 
+  function showPeople() {
+    setTab("people");
+    // On desktop every panel is visible already: go straight to the name field.
+    requestAnimationFrame(() => document.getElementById("add-person")?.focus());
+  }
+
   const load = useCallback(async () => {
     try {
       const loaded = await api.getEvent(code);
+      // A new event has only its creator: open it where the group gets added.
+      if (firstLoad.current && loaded.participants.length < 2) setTab("people");
+      firstLoad.current = false;
       setEvent(loaded);
       setLoadError(undefined);
       rememberEvent(loaded.id, loaded.name);
@@ -77,9 +88,11 @@ export function EventPage({ code }: { code: string }) {
       return updated;
     } catch (e) {
       onError((e as Error).message);
+      // Someone else changed the event in between: show their changes.
+      if (e instanceof ApiError && (e.status === 404 || e.status === 409)) load();
       return undefined;
     }
-  }, []);
+  }, [load]);
 
   const resolution = useMemo(() => (event ? settle(event) : undefined), [event]);
 
@@ -119,15 +132,16 @@ export function EventPage({ code }: { code: string }) {
         <section className="panel expenses" data-active={tab === "expenses"} aria-label="Expenses">
           <ExpenseList
             event={event}
-            total={resolution.total}
             highlight={justAdded}
             onOpen={setEditing}
             onAdd={() => setEditing(null)}
+            onAddPeople={showPeople}
           />
+          <ChangeLog event={event} />
         </section>
         <aside className="side">
           <section className="panel" data-active={tab === "balances"} aria-label="Balances">
-            <BalancesView event={event} resolution={resolution} />
+            <BalancesView event={event} resolution={resolution} onAddPeople={showPeople} />
           </section>
           <section className="panel" data-active={tab === "people"} aria-label="People">
             <PeopleView event={event} resolution={resolution} mutate={mutate} />

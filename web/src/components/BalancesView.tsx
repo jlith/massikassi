@@ -1,23 +1,91 @@
+import { useEffect, useId, useState } from "react";
 import type { Resolution } from "../../../shared/src/costSharing";
 import type { MassikassiEvent } from "../../../shared/src/event";
-import { formatCents, formatMoney, compareNames, sortByName } from "../format";
+import { formatCents, compareNames, sortByName } from "../format";
+import { getFocusPerson, setFocusPerson } from "../recent";
+import { MoneyTotals } from "./MoneyTotals";
 
-export function BalancesView({ event, resolution }: { event: MassikassiEvent; resolution: Resolution }) {
-  const { balance, total } = resolution;
+export function BalancesView({
+  event,
+  resolution,
+  onAddPeople,
+}: {
+  event: MassikassiEvent;
+  resolution: Resolution;
+  onAddPeople: () => void;
+}) {
+  const selectId = useId();
+  // Whose view to show, remembered per event in this browser. "" = everyone.
+  const [focusId, setFocusId] = useState(() => getFocusPerson(event.id));
+  const focus = event.participants.find((p) => p.id === focusId);
+  useEffect(() => setFocusPerson(event.id, focus?.id ?? ""), [event.id, focus?.id]);
+
   // Display order only: who pays whom, alphabetically by payer, then payee.
   const compare = compareNames();
-  const transfers = [...resolution.transfers].sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to));
-  const byName = new Map(balance.map((b) => [b.name, b.balance]));
-  const rows = sortByName(event.participants).map((p) => ({ name: p.name, cents: byName.get(p.name) ?? 0 }));
+  const allTransfers = [...resolution.transfers].sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to));
+  const transfers = focus ? allTransfers.filter((t) => t.from === focus.name || t.to === focus.name) : allTransfers;
+  const byName = new Map(resolution.balance.map((b) => [b.name, b.balance]));
+  const people = sortByName(event.participants);
+  const rows = people.map((p) => ({ name: p.name, cents: byName.get(p.name) ?? 0 }));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.cents)));
+  const focusCents = focus ? (byName.get(focus.name) ?? 0) : 0;
+
+  if (event.participants.length < 2 && event.payments.length === 0) {
+    return (
+      <div className="empty card">
+        <p className="empty-title">Who's in?</p>
+        <p className="muted">Add the people in your group first. Then add expenses, and this page shows who owes whom.</p>
+        <button className="button primary" onClick={onAddPeople}>
+          Add people
+        </button>
+      </div>
+    );
+  }
 
   return (
     <>
       <div className="section-head">
         <h2>Settle up</h2>
+        {event.participants.length > 2 && (
+          <span className="focus-picker">
+            <label htmlFor={selectId} className="muted">
+              Show for
+            </label>
+            <select id={selectId} value={focus?.id ?? ""} onChange={(e) => setFocusId(e.target.value)}>
+              <option value="">Everyone</option>
+              {people.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </span>
+        )}
       </div>
+      {focus && event.payments.length > 0 && (
+        <p className="card focus-summary" role="status">
+          {focusCents < 0 ? (
+            <>
+              <strong>{focus.name}</strong> owes <strong className="num minus">{formatCents(-focusCents)}</strong> in total.
+            </>
+          ) : focusCents > 0 ? (
+            <>
+              <strong>{focus.name}</strong> gets back <strong className="num plus">{formatCents(focusCents)}</strong> in
+              total.
+            </>
+          ) : (
+            <>
+              <strong>{focus.name}</strong> is all square.
+            </>
+          )}
+        </p>
+      )}
       {transfers.length === 0 ? (
-        <p className="card settled">{event.payments.length ? "All settled. Nobody owes anything." : "Nothing to settle yet."}</p>
+        !focus && (
+          <p className="card settled">
+            {event.payments.length ? "All settled. Nobody owes anything." : "Nothing to settle yet. Add the first expense."}
+          </p>
+        )
       ) : (
         <ul className="list card">
           {transfers.map((t, i) => (
@@ -35,13 +103,11 @@ export function BalancesView({ event, resolution }: { event: MassikassiEvent; re
 
       <div className="section-head">
         <h2>Balances</h2>
-        <span className="muted">
-          Spent <strong className="num">{formatMoney(total)}</strong>
-        </span>
+        <MoneyTotals payments={event.payments} />
       </div>
       <ul className="list card balances">
         {rows.map((r) => (
-          <li key={r.name} className="row balance-row">
+          <li key={r.name} className={r.name === focus?.name ? "row balance-row focused" : "row balance-row"}>
             <span className="row-main">{r.name}</span>
             <span className="bar" aria-hidden="true">
               <span

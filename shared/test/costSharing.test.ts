@@ -211,3 +211,11 @@ describe("isReservedName", () => {
     expect(isReservedName("Liisa")).toBe(false);
   });
 });
+
+describe("moneyTotals (display only)", () => {
+  it("keeps money spent and money received apart", async () => {
+    const { moneyTotals } = await import("../src/event");
+    expect(moneyTotals([{ amount: 123.45 }, { amount: 40 }, { amount: -50 }])).toEqual({ spent: 16345, received: 5000 });
+    expect(moneyTotals([])).toEqual({ spent: 0, received: 0 });
+  });
+});

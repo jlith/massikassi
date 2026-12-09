@@ -34,6 +34,8 @@ export interface PaymentInput {
   /** ...or each person's share set by hand, by participant id. */
   shares?: Record<string, string>;
   created?: string;
+  /** When editing: the `modified` time of the version that was opened, so a newer edit isn't overwritten. */
+  ifModified?: string;
 }
 
 export const api = {
@@ -46,5 +48,6 @@ export const api = {
   removeParticipant: (code: string, id: string) => request("DELETE", `events/${code}/participants/${id}`),
   addPayment: (code: string, body: PaymentInput) => request("POST", `events/${code}/payments`, body),
   editPayment: (code: string, id: string, body: PaymentInput) => request("PUT", `events/${code}/payments/${id}`, body),
-  deletePayment: (code: string, id: string) => request("DELETE", `events/${code}/payments/${id}`),
+  deletePayment: (code: string, id: string, ifModified: string) =>
+    request("DELETE", `events/${code}/payments/${id}?ifModified=${encodeURIComponent(ifModified)}`),
 };

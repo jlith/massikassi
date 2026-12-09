@@ -15,7 +15,7 @@ async function call(method: Method, path: string, body?: unknown, headers: Recor
     const pattern = new RegExp(
       "^" + r.route.replace(/\{(\w+)\}/g, (_m, name) => (names.push(name), "([^/]+)")) + "$",
     );
-    const match = path.match(pattern);
+    const match = path.split("?")[0].match(pattern);
     if (!match) continue;
     const params = Object.fromEntries(names.map((n, i) => [n, match[i + 1]]));
     const request = new HttpRequest({
@@ -229,5 +229,89 @@ describe("events API", () => {
     expect(event.name).toBe("Lapland");
     event = (await call("PATCH", `events/${event.id}/participants/${id("Pekka")}`, { name: "Pete" })).body;
     expect(event.participants.map((p) => p.name)).toEqual(["Liisa", "Matti", "Pete"]);
+  });
+});
+
+describe("change history", () => {
+  const pay = (extra: Record<string, unknown> = {}) => ({
+    description: "Groceries",
+    amount: "30",
+    payerIds: [id("Liisa")],
+    sharerIds: [id("Liisa"), id("Matti"), id("Pekka")],
+    ...extra,
+  });
+
+  it("records what changed and when, newest last", async () => {
+    let res = await call("POST", `events/${event.id}/payments`, pay());
+    const payment = res.body.payments[0];
+    res = await call("PUT", `events/${event.id}/payments/${payment.id}`, pay({ description: "Food", amount: "45" }));
+    res = await call("DELETE", `events/${event.id}/payments/${payment.id}`);
+    res = await call("PATCH", `events/${event.id}`, { name: "Cabin weekend" });
+    const log = res.body.log;
+    expect(log.map((e: { kind: string }) => e.kind)).toEqual([
+      "personAdded",
+      "personAdded",
+      "expenseAdded",
+      "expenseEdited",
+      "expenseDeleted",
+      "eventRenamed",
+    ]);
+    expect(log[3]).toMatchObject({
+      description: "Food",
+      amount: 45,
+      changed: ["description", "amount"],
+      fromDescription: "Groceries",
+      fromAmount: 30,
+    });
+    expect(log[5]).toMatchObject({ from: "Cabin trip", to: "Cabin weekend" });
+    expect(Date.parse(log[0].at)).not.toBeNaN();
+  });
+
+  it("notes a change of people and skips edits that change nothing", async () => {
+    const payment = (await call("POST", `events/${event.id}/payments`, pay())).body.payments[0];
+    let res = await call("PUT", `events/${event.id}/payments/${payment.id}`, pay({ created: payment.created }));
+    expect(res.body.log.at(-1).kind).toBe("expenseAdded");
+    res = await call("PUT", `events/${event.id}/payments/${payment.id}`, pay({ sharerIds: [id("Matti")] }));
+    expect(res.body.log.at(-1)).toMatchObject({ kind: "expenseEdited", changed: ["people"] });
+  });
+
+  it("keeps only the newest 100 entries", async () => {
+    for (let i = 0; i < 60; i++) {
+      await call("PATCH", `events/${event.id}`, { name: `Name ${i} a` });
+      event = (await call("PATCH", `events/${event.id}`, { name: `Name ${i} b` })).body;
+    }
+    expect(event.log).toHaveLength(100);
+    expect(event.log!.at(-1)).toMatchObject({ to: "Name 59 b" });
+  });
+});
+
+describe("edits made at the same time", () => {
+  const body = (extra: Record<string, unknown> = {}) => ({
+    description: "Groceries",
+    amount: "30",
+    payerIds: [id("Liisa")],
+    sharerIds: [id("Liisa"), id("Matti")],
+    ...extra,
+  });
+
+  it("refuses to overwrite an expense someone else saved after it was opened", async () => {
+    const opened = (await call("POST", `events/${event.id}/payments`, body())).body.payments[0];
+    const first = await call("PUT", `events/${event.id}/payments/${opened.id}`, body({ amount: "40", ifModified: opened.modified }));
+    expect(first.status).toBe(200);
+    const second = await call("PUT", `events/${event.id}/payments/${opened.id}`, body({ amount: "50", ifModified: opened.modified }));
+    expect(second.status).toBe(409);
+    expect(second.body.error).toMatch(/someone else changed/i);
+    const del = await call("DELETE", `events/${event.id}/payments/${opened.id}?ifModified=${encodeURIComponent(opened.modified)}`);
+    expect(del.status).toBe(409);
+    const current = first.body.payments[0];
+    expect((await call("DELETE", `events/${event.id}/payments/${opened.id}?ifModified=${encodeURIComponent(current.modified)}`)).status).toBe(200);
+  });
+
+  it("says when the expense was deleted in the meantime", async () => {
+    const opened = (await call("POST", `events/${event.id}/payments`, body())).body.payments[0];
+    await call("DELETE", `events/${event.id}/payments/${opened.id}`);
+    const res = await call("PUT", `events/${event.id}/payments/${opened.id}`, body({ ifModified: opened.modified }));
+    expect(res.status).toBe(404);
+    expect(res.body.error).toMatch(/deleted/);
   });
 });

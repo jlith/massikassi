@@ -156,7 +156,7 @@ route("changePayment", {
   authLevel: "anonymous",
   handler: mutate((event, req, body) =>
     req.method === "DELETE"
-      ? domain.deletePayment(event, req.params.paymentId)
+      ? domain.deletePayment(event, req.params.paymentId, req.query.get("ifModified") ?? undefined)
       : domain.editPayment(event, req.params.paymentId, body),
   ),
 });

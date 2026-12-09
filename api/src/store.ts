@@ -51,8 +51,8 @@ export class MemoryEventStore implements EventStore {
 type CosmosDoc = MassikassiEvent & { type: "event"; schemaVersion: 1; _etag?: string };
 
 function strip(doc: CosmosDoc): MassikassiEvent {
-  const { id, name, createdBy, created, participants, payments } = doc;
-  return { id, name, createdBy, created, participants, payments };
+  const { id, name, createdBy, created, participants, payments, log } = doc;
+  return { id, name, createdBy, created, participants, payments, ...(log ? { log } : {}) };
 }
 
 /** One document per event, partitioned by the event code (/id). */

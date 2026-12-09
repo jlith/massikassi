@@ -91,6 +91,9 @@ export function PeopleView({ event, resolution, mutate }: { event: MassikassiEve
         <h2>People</h2>
         <span className="muted">{event.participants.length}</span>
       </div>
+      {event.participants.length < 2 && (
+        <p className="card intro">Add everyone who shares the costs. You can add more people later.</p>
+      )}
       <ul className="list card">
         {sortByName(event.participants).map((p) => (
           <PersonRow key={p.id} event={event} person={p} cents={byName.get(p.name) ?? 0} mutate={mutate} />
@@ -99,6 +102,7 @@ export function PeopleView({ event, resolution, mutate }: { event: MassikassiEve
       <p className="hint muted">People who aren't part of any expense can be removed.</p>
       <form className="inline-form" onSubmit={add}>
         <input
+          id="add-person"
           aria-label="New person's name"
           placeholder="Add a person"
           value={name}

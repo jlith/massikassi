@@ -1,5 +1,6 @@
 import { paymentsNewestFirst, type MassikassiEvent, type Payment } from "../../../shared/src/event";
 import { formatDate, formatMoney, sortByName } from "../format";
+import { MoneyTotals } from "./MoneyTotals";
 
 function summary(event: MassikassiEvent, payment: Payment): string {
   const people = sortByName(event.participants);
@@ -16,17 +17,17 @@ function summary(event: MassikassiEvent, payment: Payment): string {
 
 export function ExpenseList({
   event,
-  total,
   highlight,
   onOpen,
   onAdd,
+  onAddPeople,
 }: {
   event: MassikassiEvent;
-  total: number;
   /** Id of an expense to highlight, e.g. one that was just added. */
   highlight?: string;
   onOpen: (payment: Payment) => void;
   onAdd: () => void;
+  onAddPeople: () => void;
 }) {
   if (event.payments.length === 0) {
     return (
@@ -37,9 +38,15 @@ export function ExpenseList({
             ? "Add the people in your group on the People tab, then add the first expense."
             : "Add the first expense and MASSIKASSI works out who owes whom."}
         </p>
-        <button className="button primary" onClick={onAdd}>
-          Add expense
-        </button>
+        {event.participants.length < 2 ? (
+          <button className="button primary" onClick={onAddPeople}>
+            Add people
+          </button>
+        ) : (
+          <button className="button primary" onClick={onAdd}>
+            Add expense
+          </button>
+        )}
       </div>
     );
   }
@@ -47,9 +54,7 @@ export function ExpenseList({
     <>
       <div className="section-head">
         <h2>Expenses</h2>
-        <span className="muted">
-          Total <strong className="num">{formatMoney(total)}</strong>
-        </span>
+        <MoneyTotals payments={event.payments} />
       </div>
       <ul className="list card">
         {paymentsNewestFirst(event.payments).map((payment) => (

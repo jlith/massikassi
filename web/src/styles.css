@@ -761,6 +761,10 @@ button.row:hover {
   margin: 0;
   color: var(--danger);
   font-weight: 600;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 0.35rem;
 }
 
 .toast {
@@ -931,4 +935,77 @@ button.row:hover {
     animation: none;
     background: var(--brand-soft);
   }
+}
+
+/* Balances: pick one person to see only their lines */
+
+.focus-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.focus-picker select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  max-width: 11rem;
+}
+
+.focus-summary {
+  padding: 0.9rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.balance-row.focused {
+  background: var(--brand-soft);
+}
+
+.card.intro {
+  padding: 0.9rem 1rem;
+  margin: 0 0 0.75rem;
+}
+
+.totals {
+  text-align: right;
+}
+
+/* Change history under the expenses */
+
+.change-log {
+  margin-top: 1.5rem;
+}
+
+.change-log summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 0 0.25rem;
+}
+
+.change-log .list {
+  margin-top: 0.25rem;
+}
+
+.log-row {
+  align-items: baseline;
+  min-height: 0;
+  font-size: 0.9rem;
+}
+
+.log-time {
+  flex: none;
+  white-space: nowrap;
+}
+
+.unallocated .share-rest {
+  margin-left: 0.75rem;
+  min-height: 44px;
 }
