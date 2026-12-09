@@ -1132,11 +1132,29 @@ legend .link {
   margin: 0.75rem 0;
 }
 
-.ai-url {
-  margin: 1rem 0 0.75rem;
+.ai-steps {
+  margin: 1rem 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 1rem;
 }
 
-.ai-url input {
+.ai-steps li::marker {
+  font-weight: 600;
+}
+
+.copy-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.copy-row .button {
+  min-height: 44px;
+  flex: none;
+}
+
+.copy-field input {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 

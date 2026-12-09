@@ -16,7 +16,12 @@
  * Written by hand instead of with @modelcontextprotocol/sdk: the protocol
  * part is a few JSON-RPC methods, and the SDK would add a dozen packages.
  *
- * Access: the event code in the URL is the key, exactly like the event link.
+ * Two addresses:
+ *  - /api/mcp: one connector for every event. Each tool takes the event's
+ *    link (or its code), so the AI can work with many events and remember
+ *    their links.
+ *  - /api/mcp/{code}: one event; the event parameter is optional there.
+ * Access: the event code is the key, exactly like the event link.
  * All money math happens in the domain functions the web app uses; the AI
  * only sends amounts, names and dates.
  */
@@ -33,13 +38,24 @@ const SERVER_INFO = { name: "massikassi", title: "MASSIKASSI", version: "1.0.0" 
 const META_VERSION = "io.modelcontextprotocol/protocolVersion";
 const META_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
 
-const INSTRUCTIONS = [
-  "This server reads and edits one MASSIKASSI cost-sharing event: the one in its URL.",
+const COMMON_INSTRUCTIONS = [
   "Call get_event first to see the people (by name), expenses, balances and who should pay whom.",
   "People are referred to by their names in the event. MASSIKASSI has no accounts and doesn't know which person the user is, so ask the user rather than assume.",
   "Before adding expenses from a receipt or other material, confirm with the user who paid and who shared each item.",
   "MASSIKASSI divides amounts and settles debts itself. Send amounts only, in the event's currency, with at most two decimals.",
   "Every change shows in the event's change history, and the user can delete or edit expenses in the MASSIKASSI app.",
+];
+
+const GENERAL_INSTRUCTIONS = [
+  "This server reads and edits MASSIKASSI cost-sharing events. There are no accounts: an event is reached through its link, like https://<site>/e/<code>, which the user gets from the event's Share link button.",
+  "Every tool takes the event's link (or just its code) in the event parameter. If it isn't clear which event the user means, ask, and ask for the link if you don't have it.",
+  "If you can remember things between conversations, you may remember the names and links of events the user gives you, so they can later just say which event to use.",
+  ...COMMON_INSTRUCTIONS,
+].join(" ");
+
+const SINGLE_EVENT_INSTRUCTIONS = [
+  "This server reads and edits one MASSIKASSI cost-sharing event: the one in its URL. The event parameter of the tools can be left out.",
+  ...COMMON_INSTRUCTIONS,
 ].join(" ");
 
 // JSON-RPC and MCP error codes.
@@ -56,8 +72,8 @@ export interface McpHttpRequest {
   /** Case-insensitive header lookup. */
   header(name: string): string | null;
   body: string;
-  /** The event code from the URL. */
-  code: string;
+  /** The event code from the URL, or undefined for the general address /api/mcp. */
+  code: string | undefined;
   /** Where the app is served, for the event link, e.g. https://massikassi.example. */
   appUrl: string;
 }
@@ -115,7 +131,7 @@ export async function handleMcp(request: McpHttpRequest, store: EventStore): Pro
   }
   // No server-to-client stream and no sessions to end.
   if (request.method !== "POST") return { status: 405, headers: { Allow: "POST" } };
-  if (!EVENT_CODE_PATTERN.test(request.code)) {
+  if (request.code !== undefined && !EVENT_CODE_PATTERN.test(request.code)) {
     return rpcError(null, new RpcError(EVENT_NOT_FOUND, "Event not found. Check the MCP URL.", 404));
   }
 
@@ -178,30 +194,35 @@ async function dispatch(request: McpHttpRequest, message: JsonObject, store: Eve
   const finish = (result: JsonObject): JsonObject =>
     modern ? { resultType: "complete", ...result, _meta: { [META_SERVER_INFO]: SERVER_INFO } } : result;
   const capabilities = { tools: { listChanged: false } };
+  const general = request.code === undefined;
+  const instructions = general ? GENERAL_INSTRUCTIONS : SINGLE_EVENT_INSTRUCTIONS;
+  // Fail at connect time if an event address is wrong, rather than at the first tool call.
+  const checkEvent = async () => {
+    if (request.code !== undefined) await loadEvent(store, request.code);
+  };
 
   switch (method) {
     case "server/discover":
-      await loadEvent(store, request.code);
+      await checkEvent();
       return {
         resultType: "complete",
         supportedVersions: SUPPORTED_VERSIONS,
         capabilities,
-        instructions: INSTRUCTIONS,
+        instructions,
         _meta: { [META_SERVER_INFO]: SERVER_INFO },
         ttlMs: 3_600_000,
         cacheScope: "public",
       };
     case "initialize": {
-      // Fail at connect time if the link is wrong, rather than at the first tool call.
-      await loadEvent(store, request.code);
+      await checkEvent();
       const asked = params.protocolVersion;
       const protocolVersion = typeof asked === "string" && LEGACY_VERSIONS.includes(asked) ? asked : LEGACY_VERSIONS[0];
-      return { protocolVersion, capabilities, serverInfo: SERVER_INFO, instructions: INSTRUCTIONS };
+      return { protocolVersion, capabilities, serverInfo: SERVER_INFO, instructions };
     }
     case "ping":
       return {};
     case "tools/list":
-      return finish({ tools: TOOLS, ...(modern ? { ttlMs: 3_600_000, cacheScope: "public" } : {}) });
+      return finish({ tools: toolsFor(general), ...(modern ? { ttlMs: 3_600_000, cacheScope: "public" } : {}) });
     case "tools/call": {
       const name = params.name;
       const tool = typeof name === "string" ? HANDLERS[name] : undefined;
@@ -225,9 +246,13 @@ async function loadEvent(store: EventStore, code: string): Promise<MassikassiEve
 /** Tool failures go back to the model as a result it can read and act on, not as a protocol error. */
 async function callTool(tool: ToolHandler, args: JsonObject, request: McpHttpRequest, store: EventStore): Promise<JsonObject> {
   try {
-    const output = await tool(args, { store, code: request.code, link: `${request.appUrl}/e/${request.code}` });
+    const code = eventCodeFrom(args.event, request.code);
+    const output = await tool(args, { store, code, link: `${request.appUrl}/e/${code}` });
     return { content: [{ type: "text", text: JSON.stringify(output, null, 1) }], structuredContent: output, isError: false };
   } catch (e) {
+    if (e instanceof HttpError && e.status === 404 && e.message === "Event not found") {
+      return { content: [{ type: "text", text: NO_SUCH_EVENT }], isError: true };
+    }
     if (e instanceof HttpError || e instanceof ToolError) {
       return { content: [{ type: "text", text: e.message }], isError: true };
     }
@@ -238,6 +263,26 @@ async function callTool(tool: ToolHandler, args: JsonObject, request: McpHttpReq
 // ---------------------------------------------------------------- tools
 
 class ToolError extends Error {}
+
+const NO_SUCH_EVENT = "There is no event with that link or code. Ask the user for the event's link (from its Share link button).";
+
+/**
+ * The event a tool works on: the `event` argument, given as the event's link
+ * (https://…/e/<code>, also an MCP address …/api/mcp/<code>) or its bare
+ * code, or else the event in the URL.
+ */
+export function eventCodeFrom(value: unknown, fromUrl: string | undefined): string {
+  if (value === undefined || value === null || value === "") {
+    if (fromUrl !== undefined) return fromUrl;
+    throw new ToolError(`Give the event's link (or its code) in "event". Ask the user which event to use if you don't know.`);
+  }
+  if (typeof value !== "string") throw new ToolError(`"event" must be the event's link or its code`);
+  const text = value.trim();
+  if (EVENT_CODE_PATTERN.test(text)) return text;
+  const m = text.match(/\/(?:e|api\/mcp)\/([A-Za-z0-9_-]{22})(?=$|[/?#])/);
+  if (m) return m[1];
+  throw new ToolError(`"${text.slice(0, 100)}" is not a MASSIKASSI event link. It looks like https://<site>/e/<code>.`);
+}
 
 interface ToolContext {
   store: EventStore;
@@ -316,7 +361,8 @@ const MAX_LISTED = 200;
 
 const HANDLERS: Record<string, ToolHandler> = {
   async get_event(_args, { store, code, link }) {
-    const event = await loadEvent(store, code);
+    const event = await store.get(code);
+    if (!event) throw new ToolError(NO_SUCH_EVENT);
     const payments = paymentsNewestFirst(event.payments);
     return {
       event: event.name,
@@ -415,8 +461,29 @@ const dateSchema = {
   description: "Date of the expense as YYYY-MM-DD, e.g. from the receipt. Defaults to now.",
 };
 
-/** In a fixed order, so clients can cache the list. */
-export const TOOLS = [
+const eventSchema = (required: boolean) => ({
+  type: "string",
+  description: required
+    ? "The event's link, like https://<site>/e/<code>, or just its code."
+    : "Leave out to use this connector's event. Or another event's link, like https://<site>/e/<code>.",
+});
+
+/**
+ * The tools, in a fixed order so clients can cache the list. On the general
+ * address every tool needs the event; on an event's own address it's optional.
+ */
+export function toolsFor(general: boolean) {
+  return TOOLS.map((tool) => ({
+    ...tool,
+    inputSchema: {
+      ...tool.inputSchema,
+      properties: { event: eventSchema(general), ...tool.inputSchema.properties },
+      required: [...(general ? ["event"] : []), ...(tool.inputSchema.required ?? [])],
+    },
+  }));
+}
+
+const TOOLS: Array<{ name: string; title: string; description: string; inputSchema: { type: "object"; properties: JsonObject; required?: string[]; additionalProperties: false }; annotations: JsonObject }> = [
   {
     name: "get_event",
     title: "Read the event",

@@ -123,13 +123,19 @@ All routes are under `/api` and return the whole updated event as JSON.
 | PATCH / DELETE | `/events/{code}/participants/{id}` | Rename a person, or remove one who isn't in any payment as payer or sharer (an event keeps at least one person) |
 | POST | `/events/{code}/payments` | Add a payment `{ description, amount, payerIds, sharerIds, created? }`, or with `shares: { participantId: amount }` instead of `sharerIds` for a custom split |
 | PUT / DELETE | `/events/{code}/payments/{id}` | Edit or delete a payment |
-| POST | `/mcp/{code}` | MCP endpoint for AI tools (see below) |
+| POST | `/mcp` | MCP endpoint for AI tools, all events (see below) |
+| POST | `/mcp/{code}` | MCP endpoint for one event |
 
 ### AI tools (MCP)
 
-Each event has an MCP address, `https://<app>/api/mcp/{code}`, shown by the robot button next to "Share link". Added to an AI assistant as a custom connector (in Claude: Settings → Connectors → Add custom connector), it lets the assistant read the event and add expenses, people and payments, for example from a photo of a receipt after asking who had what. The event code is the key, exactly as in the event link, so one address reaches one event.
+An AI assistant can read events and add expenses, people and payments, for example from a photo of a receipt after asking who had what. The robot button next to "Share link" shows how:
 
-| Tool | Does |
+1. Add MASSIKASSI to the AI tool once, as a custom connector with the address `https://<app>/api/mcp` (in Claude: Settings → Connectors → Add custom connector).
+2. Give the assistant an event's link in the chat. Every tool takes an `event` parameter: the event's link (`…/e/<code>`) or its bare code. The server's instructions tell the assistant to ask which event the user means, and that it may remember event names and links, so one connector serves all of the user's events.
+
+The event code is the key, exactly as in the event link. `https://<app>/api/mcp/{code}` still works as a connector for one event; there the `event` parameter is optional.
+
+| Tool | Does (every tool also takes `event`) |
 | --- | --- |
 | `get_event` | People, balances (everyone, also those at 0), settle-up payments, totals and the newest 200 expenses |
 | `add_expense` | `description`, `amount`, `paid_by` (names), and either `shared_by` (names, equal split) or `shares` (`{ name: amount }`, custom split), optional `date` (YYYY-MM-DD) |

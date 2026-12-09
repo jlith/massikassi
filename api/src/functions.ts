@@ -72,6 +72,26 @@ export interface Route {
 export const routes: Route[] = [];
 const route = (name: string, options: Omit<Route, "name">) => routes.push({ name, ...options });
 
+/**
+ * The address this request came to, so links the MCP tools return lead to
+ * the same environment (a PR preview, not production). Unlike invite emails,
+ * these links go back only to the caller, so the forwarded host can be trusted
+ * for them. Falls back to APP_BASE_URL.
+ */
+function servedFrom(request: HttpRequest): string {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
+  if (forwardedHost) return `${request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? "https"}://${forwardedHost}`;
+  const original = request.headers.get("x-ms-original-url");
+  if (original) {
+    try {
+      return new URL(original).origin;
+    } catch {
+      // fall through
+    }
+  }
+  return baseUrl(request);
+}
+
 function baseUrl(request: HttpRequest): string {
   if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.replace(/\/$/, "");
   const forwardedHost = request.headers.get("x-forwarded-host");
@@ -172,14 +192,12 @@ route("restore", {
 });
 
 /**
- * MCP endpoint for AI tools: one event per URL, the event code being the key
- * just like in the event link. See mcp.ts.
+ * MCP endpoint for AI tools. See mcp.ts. /mcp serves every event (each tool
+ * takes the event's link), /mcp/{code} one event. The event code is the key,
+ * just like in the event link.
  */
-route("mcp", {
-  route: "mcp/{code}",
-  methods: ["POST", "GET", "DELETE"],
-  authLevel: "anonymous",
-  handler: async (request, context) => {
+function mcpHandler(general: boolean): HttpHandler {
+  return async (request, context) => {
     try {
       const body = request.method === "POST" ? await request.text() : "";
       if (body.length > MAX_BODY_BYTES) return json(413, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request is too large" } });
@@ -188,8 +206,8 @@ route("mcp", {
           method: request.method,
           header: (name) => request.headers.get(name),
           body,
-          code: request.params.code ?? "",
-          appUrl: baseUrl(request),
+          code: general ? undefined : (request.params.code ?? ""),
+          appUrl: servedFrom(request),
         },
         getStore(),
       );
@@ -202,5 +220,8 @@ route("mcp", {
       context.error(e);
       return json(500, { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Something went wrong. Please try again." } });
     }
-  },
-});
+  };
+}
+
+route("mcpGeneral", { route: "mcp", methods: ["POST", "GET", "DELETE"], authLevel: "anonymous", handler: mcpHandler(true) });
+route("mcp", { route: "mcp/{code}", methods: ["POST", "GET", "DELETE"], authLevel: "anonymous", handler: mcpHandler(false) });
