@@ -1,0 +1,113 @@
+import { useState, type FormEvent } from "react";
+import type { Resolution } from "../../../shared/src/costSharing";
+import { LIMITS, type MassikassiEvent, type Participant } from "../../../shared/src/event";
+import { api } from "../api";
+import { formatCents, initials } from "../format";
+import type { Mutate } from "../pages/EventPage";
+
+function PersonRow({ event, person, cents, mutate }: { event: MassikassiEvent; person: Participant; cents: number; mutate: Mutate }) {
+  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(person.name);
+  // Same rule as the API: only people who are in no expense at all (as payer or sharer) can be removed.
+  const inPayments = event.payments.some((p) => p.dues.some((d) => d.participantId === person.id));
+  const canRemove = !inPayments && event.participants.length > 1;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (await mutate(() => api.renameParticipant(event.id, person.id, name))) setEditing(false);
+  }
+
+  if (editing) {
+    return (
+      <li className="row">
+        <form className="rename" onSubmit={save}>
+          <input
+            aria-label="Name"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={LIMITS.participantName}
+            required
+            autoFocus
+          />
+          <button className="button primary small">Save</button>
+          <button type="button" className="button small ghost" onClick={() => setEditing(false)}>
+            Cancel
+          </button>
+        </form>
+      </li>
+    );
+  }
+  return (
+    <li className="row">
+      <span className="avatar" aria-hidden="true">
+        {initials(person.name)}
+      </span>
+      <span className="row-main">{person.name}</span>
+      <span className={`num ${cents > 0 ? "plus" : cents < 0 ? "minus" : "muted"}`}>
+        {cents > 0 ? "+" : ""}
+        {formatCents(cents)}
+      </span>
+      {canRemove && (
+        <button
+          className="icon-button danger"
+          aria-label={`Remove ${person.name}`}
+          title="Remove from this event"
+          onClick={() => {
+            if (window.confirm(`Remove ${person.name} from this event?`)) {
+              mutate(() => api.removeParticipant(event.id, person.id));
+            }
+          }}
+        >
+          🗑
+        </button>
+      )}
+      <button
+        className="icon-button"
+        aria-label={`Rename ${person.name}`}
+        title="Rename"
+        onClick={() => {
+          setName(person.name);
+          setEditing(true);
+        }}
+      >
+        ✎
+      </button>
+    </li>
+  );
+}
+
+export function PeopleView({ event, resolution, mutate }: { event: MassikassiEvent; resolution: Resolution; mutate: Mutate }) {
+  const [name, setName] = useState("");
+  const byName = new Map(resolution.balance.map((b) => [b.name, b.balance]));
+
+  async function add(e: FormEvent) {
+    e.preventDefault();
+    if (await mutate(() => api.addParticipant(event.id, name))) setName("");
+  }
+
+  return (
+    <>
+      <div className="section-head">
+        <h2>People</h2>
+        <span className="muted">{event.participants.length}</span>
+      </div>
+      <ul className="list card">
+        {event.participants.map((p) => (
+          <PersonRow key={p.id} event={event} person={p} cents={byName.get(p.name) ?? 0} mutate={mutate} />
+        ))}
+      </ul>
+      <p className="hint muted">People who aren't part of any expense can be removed.</p>
+      <form className="inline-form" onSubmit={add}>
+        <input
+          aria-label="New person's name"
+          placeholder="Add a person"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          maxLength={LIMITS.participantName}
+          required
+        />
+        <button className="button primary">Add</button>
+      </form>
+    </>
+  );
+}

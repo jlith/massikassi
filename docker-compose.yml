@@ -1,0 +1,16 @@
+# Local Azure Cosmos DB (NoSQL) for development.
+# Data Explorer: http://localhost:1234   Endpoint: http://localhost:8081
+services:
+  cosmos:
+    image: mcr.microsoft.com/cosmosdb/linux/azure-cosmos-emulator:vnext-latest
+    command: ["--protocol", "http"]
+    ports:
+      - "8081:8081" # gateway (the SDK talks to this)
+      - "1234:1234" # Data Explorer
+      - "8080:8080" # health probes (/ready)
+    volumes:
+      - cosmos-data:/data # keeps data between restarts; `docker compose down -v` wipes it
+    restart: unless-stopped
+
+volumes:
+  cosmos-data:

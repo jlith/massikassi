@@ -1,0 +1,65 @@
+import { paymentsNewestFirst, type MassikassiEvent, type Payment } from "../../../shared/src/event";
+import { formatDate, formatMoney } from "../format";
+
+function summary(event: MassikassiEvent, payment: Payment): string {
+  const name = (id: string) => event.participants.find((p) => p.id === id)?.name ?? "?";
+  const payers = payment.dues.filter((d) => d.payer).map((d) => name(d.participantId));
+  const sharers = payment.dues.filter((d) => !d.payer).map((d) => name(d.participantId));
+  const everyone = sharers.length === event.participants.length && event.participants.length > 2;
+  const split = everyone ? "everyone" : sharers.length > 3 ? `${sharers.length} people` : sharers.join(", ");
+  return `${payers.join(" & ")} paid · for ${split}${payment.split === "custom" ? " (custom split)" : ""}`;
+}
+
+export function ExpenseList({
+  event,
+  total,
+  onOpen,
+  onAdd,
+}: {
+  event: MassikassiEvent;
+  total: number;
+  onOpen: (payment: Payment) => void;
+  onAdd: () => void;
+}) {
+  if (event.payments.length === 0) {
+    return (
+      <div className="empty card">
+        <p className="empty-title">No expenses yet</p>
+        <p className="muted">
+          {event.participants.length < 2
+            ? "Add the people in your group on the People tab, then add the first expense."
+            : "Add the first expense and Massikassi works out who owes whom."}
+        </p>
+        <button className="button primary" onClick={onAdd}>
+          Add expense
+        </button>
+      </div>
+    );
+  }
+  return (
+    <>
+      <div className="section-head">
+        <h2>Expenses</h2>
+        <span className="muted">
+          Total <strong className="num">{formatMoney(total)}</strong>
+        </span>
+      </div>
+      <ul className="list card">
+        {paymentsNewestFirst(event.payments).map((payment) => (
+          <li key={payment.id}>
+            <button className="row expense" onClick={() => onOpen(payment)}>
+              <span className="row-main">
+                <strong>{payment.description}</strong>
+                <small className="muted">{summary(event, payment)}</small>
+              </span>
+              <span className="row-end">
+                <strong className="num">{formatMoney(payment.amount)}</strong>
+                <small className="muted">{formatDate(payment.created)}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

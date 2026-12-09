@@ -1,0 +1,22 @@
+{
+  "name": "massikassi-api",
+  "private": true,
+  "version": "2.0.0",
+  "description": "Massikassi API: Azure Functions (Node.js, v4 programming model)",
+  "main": "dist/api/src/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "watch": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "typecheck": "tsc --noEmit",
+    "start": "npm run build && func start",
+    "dev:lite": "node dist/api/scripts/devServer.js"
+  },
+  "dependencies": {
+    "@azure/cosmos": "^4.10.0",
+    "@azure/functions": "^4.17.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "~5.9.0"
+  }
+}

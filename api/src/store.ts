@@ -1,0 +1,141 @@
+import { CosmosClient, type Container } from "@azure/cosmos";
+import type { MassikassiEvent } from "../../shared/src/event";
+import { HttpError } from "./domain";
+
+export interface EventStore {
+  get(code: string): Promise<MassikassiEvent | undefined>;
+  create(event: MassikassiEvent): Promise<MassikassiEvent>;
+  /** Read, change and write back one event, retrying if someone else wrote it in between. */
+  update(code: string, change: (event: MassikassiEvent) => MassikassiEvent): Promise<MassikassiEvent>;
+}
+
+const notFound = () => new HttpError(404, "Event not found");
+const MAX_RETRIES = 10;
+const pause = (attempt: number) => new Promise((r) => setTimeout(r, Math.random() * 25 * (attempt + 1)));
+
+/** Keeps events in process memory. For tests and for trying the app without Docker. */
+export class MemoryEventStore implements EventStore {
+  private events = new Map<string, MassikassiEvent>();
+
+  async get(code: string) {
+    const event = this.events.get(code);
+    return event && structuredClone(event);
+  }
+
+  async create(event: MassikassiEvent) {
+    if (this.events.has(event.id)) throw new HttpError(409, "Event already exists");
+    this.events.set(event.id, structuredClone(event));
+    return structuredClone(event);
+  }
+
+  async update(code: string, change: (event: MassikassiEvent) => MassikassiEvent) {
+    const current = await this.get(code);
+    if (!current) throw notFound();
+    const next = change(current);
+    this.events.set(code, structuredClone(next));
+    return structuredClone(next);
+  }
+}
+
+type CosmosDoc = MassikassiEvent & { type: "event"; schemaVersion: 1; _etag?: string };
+
+function strip(doc: CosmosDoc): MassikassiEvent {
+  const { id, name, createdBy, created, participants, payments } = doc;
+  return { id, name, createdBy, created, participants, payments };
+}
+
+/** One document per event, partitioned by the event code (/id). */
+export class CosmosEventStore implements EventStore {
+  private client: CosmosClient;
+  private containerPromise?: Promise<Container>;
+
+  constructor(private options: { endpoint: string; key: string; database: string; container: string; createIfMissing: boolean }) {
+    this.client = new CosmosClient({ endpoint: options.endpoint, key: options.key });
+  }
+
+  private get ready(): Promise<Container> {
+    if (!this.containerPromise) {
+      this.containerPromise = this.connect();
+      // Let a failed start be retried on the next request instead of failing forever.
+      this.containerPromise.catch(() => (this.containerPromise = undefined));
+    }
+    return this.containerPromise;
+  }
+
+  private async connect(): Promise<Container> {
+    const { client, options } = this;
+    if (!options.createIfMissing) return client.database(options.database).container(options.container);
+    const { database } = await client.databases.createIfNotExists({ id: options.database });
+    const { container } = await database.containers.createIfNotExists({
+      id: options.container,
+      partitionKey: { paths: ["/id"] },
+    });
+    return container;
+  }
+
+  private async read(code: string): Promise<CosmosDoc | undefined> {
+    const container = await this.ready;
+    const { resource } = await container.item(code, code).read<CosmosDoc>();
+    return resource;
+  }
+
+  async get(code: string) {
+    const doc = await this.read(code);
+    return doc && strip(doc);
+  }
+
+  async create(event: MassikassiEvent) {
+    const container = await this.ready;
+    const doc: CosmosDoc = { ...event, type: "event", schemaVersion: 1 };
+    const { resource } = await container.items.create<CosmosDoc>(doc);
+    return strip(resource!);
+  }
+
+  async update(code: string, change: (event: MassikassiEvent) => MassikassiEvent) {
+    const container = await this.ready;
+    for (let attempt = 0; ; attempt++) {
+      const doc = await this.read(code);
+      if (!doc) throw notFound();
+      const next: CosmosDoc = { ...change(strip(doc)), type: "event", schemaVersion: 1 };
+      try {
+        const { resource } = await container
+          .item(code, code)
+          .replace<CosmosDoc>(next, { accessCondition: { type: "IfMatch", condition: doc._etag! } });
+        return strip(resource!);
+      } catch (e) {
+        const status = (e as { code?: number }).code;
+        if (status === 412 && attempt < MAX_RETRIES) {
+          await pause(attempt);
+          continue;
+        }
+        throw e;
+      }
+    }
+  }
+}
+
+let store: EventStore | undefined;
+
+export function getStore(): EventStore {
+  if (store) return store;
+  const kind = (process.env.STORAGE ?? "cosmos").toLowerCase();
+  if (kind === "memory") {
+    store = new MemoryEventStore();
+  } else {
+    const endpoint = process.env.COSMOS_ENDPOINT;
+    const key = process.env.COSMOS_KEY;
+    if (!endpoint || !key) throw new Error("COSMOS_ENDPOINT and COSMOS_KEY must be set (or set STORAGE=memory)");
+    store = new CosmosEventStore({
+      endpoint,
+      key,
+      database: process.env.COSMOS_DATABASE ?? "massikassi",
+      container: process.env.COSMOS_CONTAINER ?? "events",
+      createIfMissing: process.env.COSMOS_CREATE_IF_MISSING === "true",
+    });
+  }
+  return store;
+}
+
+export function setStore(next: EventStore | undefined) {
+  store = next;
+}

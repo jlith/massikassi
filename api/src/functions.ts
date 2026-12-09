@@ -1,0 +1,148 @@
+import { type HttpHandler, type HttpRequest, type HttpResponseInit, type InvocationContext } from "@azure/functions";
+import type { MassikassiEvent } from "../../shared/src/event";
+import * as domain from "./domain";
+import { EVENT_CODE_PATTERN, HttpError } from "./domain";
+import { EMAIL_PATTERN, inviteEmail, sendEmail } from "./email";
+import { getStore } from "./store";
+
+const MAX_BODY_BYTES = 20_000;
+
+async function readBody(request: HttpRequest): Promise<Record<string, unknown>> {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY_BYTES) throw new HttpError(413, "Request is too large");
+  if (raw.trim() === "") return {};
+  try {
+    const body = JSON.parse(raw);
+    if (body && typeof body === "object" && !Array.isArray(body)) return body;
+  } catch {
+    // fall through
+  }
+  throw new HttpError(400, "Body must be a JSON object");
+}
+
+function eventCode(request: HttpRequest): string {
+  const code = request.params.code ?? "";
+  // A malformed code can never exist, so don't spend a database read on it.
+  if (!EVENT_CODE_PATTERN.test(code)) throw new HttpError(404, "Event not found");
+  return code;
+}
+
+const json = (status: number, body: unknown): HttpResponseInit => ({
+  status,
+  jsonBody: body,
+  headers: { "Cache-Control": "no-store" },
+});
+
+function handle(fn: (request: HttpRequest, context: InvocationContext) => Promise<HttpResponseInit>): HttpHandler {
+  return async (request, context) => {
+    try {
+      return await fn(request, context);
+    } catch (e) {
+      if (e instanceof HttpError) return json(e.status, { error: e.message });
+      context.error(e);
+      return json(500, { error: "Something went wrong. Please try again." });
+    }
+  };
+}
+
+/** Runs one change against the event in the URL and returns the whole updated event. */
+function mutate(change: (event: MassikassiEvent, request: HttpRequest, body: Record<string, unknown>) => MassikassiEvent) {
+  return handle(async (request) => {
+    const code = eventCode(request);
+    const body = request.method === "DELETE" ? {} : await readBody(request);
+    const event = await getStore().update(code, (current) => change(current, request, body));
+    return json(200, event);
+  });
+}
+
+export interface Route {
+  name: string;
+  route: string;
+  methods: Array<"GET" | "POST" | "PUT" | "PATCH" | "DELETE">;
+  authLevel: "anonymous";
+  handler: HttpHandler;
+}
+
+export const routes: Route[] = [];
+const route = (name: string, options: Omit<Route, "name">) => routes.push({ name, ...options });
+
+function baseUrl(request: HttpRequest): string {
+  if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.replace(/\/$/, "");
+  const forwardedHost = request.headers.get("x-forwarded-host");
+  const proto = request.headers.get("x-forwarded-proto") ?? "https";
+  return forwardedHost ? `${proto}://${forwardedHost}` : new URL(request.url).origin;
+}
+
+route("createEvent", {
+  route: "events",
+  methods: ["POST"],
+  authLevel: "anonymous",
+  handler: handle(async (request, context) => {
+    const body = await readBody(request);
+    const email = typeof body.email === "string" ? body.email.trim() : "";
+    if (email && !EMAIL_PATTERN.test(email)) throw new HttpError(400, "Email address is not valid");
+    const event = await getStore().create(domain.createEvent(body));
+    if (email) {
+      const link = `${baseUrl(request)}/e/${event.id}`;
+      // Email is a convenience: never fail event creation because of it.
+      await sendEmail(inviteEmail(email, event.name, link), (m) => context.log(m)).catch((e) =>
+        context.warn("Sending the invite email failed", e),
+      );
+    }
+    return json(201, event);
+  }),
+});
+
+route("getEvent", {
+  route: "events/{code}",
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: handle(async (request) => {
+    const event = await getStore().get(eventCode(request));
+    if (!event) throw new HttpError(404, "Event not found");
+    return json(200, event);
+  }),
+});
+
+route("renameEvent", {
+  route: "events/{code}",
+  methods: ["PATCH"],
+  authLevel: "anonymous",
+  handler: mutate((event, _req, body) => domain.renameEvent(event, body)),
+});
+
+route("addParticipant", {
+  route: "events/{code}/participants",
+  methods: ["POST"],
+  authLevel: "anonymous",
+  handler: mutate((event, _req, body) => domain.addParticipant(event, body)),
+});
+
+route("changeParticipant", {
+  route: "events/{code}/participants/{participantId}",
+  methods: ["PATCH", "DELETE"],
+  authLevel: "anonymous",
+  handler: mutate((event, req, body) =>
+    req.method === "DELETE"
+      ? domain.removeParticipant(event, req.params.participantId)
+      : domain.renameParticipant(event, req.params.participantId, body),
+  ),
+});
+
+route("addPayment", {
+  route: "events/{code}/payments",
+  methods: ["POST"],
+  authLevel: "anonymous",
+  handler: mutate((event, _req, body) => domain.addPayment(event, body)),
+});
+
+route("changePayment", {
+  route: "events/{code}/payments/{paymentId}",
+  methods: ["PUT", "DELETE"],
+  authLevel: "anonymous",
+  handler: mutate((event, req, body) =>
+    req.method === "DELETE"
+      ? domain.deletePayment(event, req.params.paymentId)
+      : domain.editPayment(event, req.params.paymentId, body),
+  ),
+});
