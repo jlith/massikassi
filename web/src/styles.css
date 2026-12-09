@@ -1037,3 +1037,23 @@ button.row:hover {
   color: var(--text);
   cursor: pointer;
 }
+
+/* Settle up: "Mark paid" */
+
+.transfer .mark-paid {
+  flex: none;
+  min-height: 44px;
+}
+
+.settle-who {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.row.expense.settlement .row-main strong {
+  font-weight: 600;
+}
+
+.row.expense.settlement .num {
+  color: var(--muted);
+}

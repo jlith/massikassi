@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from "react";
-import type { Resolution } from "../../../shared/src/costSharing";
+import type { Resolution, Transfer } from "../../../shared/src/costSharing";
 import type { MassikassiEvent } from "../../../shared/src/event";
 import { formatCents, compareNames, sortByName } from "../format";
 import { getFocusPerson, setFocusPerson } from "../recent";
@@ -9,10 +9,13 @@ export function BalancesView({
   event,
   resolution,
   onAddPeople,
+  onMarkPaid,
 }: {
   event: MassikassiEvent;
   resolution: Resolution;
   onAddPeople: () => void;
+  /** Opens "Mark paid" for one "who pays whom" line. */
+  onMarkPaid: (transfer: Transfer) => void;
 }) {
   const selectId = useId();
   // Whose view to show, remembered per event in this browser. "" = everyone.
@@ -96,6 +99,13 @@ export function BalancesView({
                 </span>
               </span>
               <strong className="num">{formatCents(t.amount)}</strong>
+              <button
+                className="button small mark-paid"
+                aria-label={`Mark paid: ${t.from} pays ${t.to} ${formatCents(t.amount)}`}
+                onClick={() => onMarkPaid(t)}
+              >
+                Mark paid
+              </button>
             </li>
           ))}
         </ul>

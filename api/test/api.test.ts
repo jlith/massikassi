@@ -359,3 +359,65 @@ describe("undo", () => {
     expect(res.body.participants.find((p: { id: string }) => p.id === matti.id)?.name).toBe("Matti");
   });
 });
+
+describe("mark paid", () => {
+  it("records a settle-up payment that clears the debt and comes back when deleted", async () => {
+    let res = await call("POST", `events/${event.id}/payments`, {
+      description: "Dinner",
+      amount: "30",
+      payerIds: [id("Liisa")],
+      sharerIds: [id("Liisa"), id("Matti"), id("Pekka")],
+    });
+    const owed = settle(res.body).transfers.find((t) => t.from === "Matti")!;
+    expect(owed).toMatchObject({ to: "Liisa", amount: 1000 });
+    res = await call("POST", `events/${event.id}/payments`, {
+      description: "Matti → Liisa",
+      amount: "10",
+      payerIds: [id("Matti")],
+      sharerIds: [id("Liisa")],
+      settlement: true,
+    });
+    expect(res.status).toBe(200);
+    const payment = res.body.payments.find((p: { settlement?: boolean }) => p.settlement);
+    expect(payment.dues).toEqual([
+      { participantId: id("Liisa"), payer: false, amount: -10 },
+      { participantId: id("Matti"), payer: true, amount: 10 },
+    ]);
+    expect(settle(res.body).transfers.find((t) => t.from === "Matti")).toBeUndefined();
+    res = await call("DELETE", `events/${event.id}/payments/${payment.id}`);
+    expect(settle(res.body).transfers.find((t) => t.from === "Matti")).toMatchObject({ amount: 1000 });
+  });
+
+  it("only goes from one person to one other person", async () => {
+    const bad = (extra: Record<string, unknown>) =>
+      call("POST", `events/${event.id}/payments`, {
+        description: "x",
+        amount: "10",
+        payerIds: [id("Matti")],
+        sharerIds: [id("Liisa")],
+        settlement: true,
+        ...extra,
+      });
+    expect((await bad({ sharerIds: [id("Liisa"), id("Pekka")] })).status).toBe(400);
+    expect((await bad({ sharerIds: [id("Matti")] })).status).toBe(400);
+    expect((await bad({ amount: "-10" })).status).toBe(400);
+  });
+
+  it("stops being a settlement when edited as an ordinary expense", async () => {
+    let res = await call("POST", `events/${event.id}/payments`, {
+      description: "x",
+      amount: "10",
+      payerIds: [id("Matti")],
+      sharerIds: [id("Liisa")],
+      settlement: true,
+    });
+    const payment = res.body.payments[0];
+    res = await call("PUT", `events/${event.id}/payments/${payment.id}`, {
+      description: "Taxi",
+      amount: "10",
+      payerIds: [id("Matti")],
+      sharerIds: [id("Liisa"), id("Matti")],
+    });
+    expect(res.body.payments[0].settlement).toBeUndefined();
+  });
+});

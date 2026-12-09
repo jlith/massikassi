@@ -31,6 +31,13 @@ export interface Payment {
    * "custom": the user set each person's share by hand.
    */
   split?: "equal" | "custom";
+  /**
+   * A settle-up payment ("Mark paid"): the debtor paid, shared only by the
+   * creditor. It is an ordinary payment to the algorithms, which never read
+   * this flag; it only changes how the payment is shown and keeps it out of
+   * the spent and received totals.
+   */
+  settlement?: true;
 }
 
 /**
@@ -100,10 +107,14 @@ export function parseAmountInput(input: unknown, allowZero = false, allowNegativ
  * Money spent (positive amounts) and money received (negative amounts, as a
  * positive number) in cents. For display only; the settlement doesn't use it.
  */
-export function moneyTotals(payments: ReadonlyArray<Pick<Payment, "amount">>): { spent: number; received: number } {
+export function moneyTotals(
+  payments: ReadonlyArray<Pick<Payment, "amount" | "settlement">>,
+): { spent: number; received: number } {
   let spent = 0;
   let received = 0;
-  for (const { amount } of payments) {
+  for (const { amount, settlement } of payments) {
+    // Paying a debt back is neither spending nor receiving.
+    if (settlement) continue;
     const cents = toCents(amount);
     if (cents > 0) spent += cents;
     else received -= cents;

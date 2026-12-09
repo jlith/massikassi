@@ -2,6 +2,13 @@ import { paymentsNewestFirst, type MassikassiEvent, type Payment } from "../../.
 import { formatDate, formatMoney, sortByName } from "../format";
 import { MoneyTotals } from "./MoneyTotals";
 
+/** A settle-up payment: who paid whom back. */
+function settlementNames(event: MassikassiEvent, payment: Payment) {
+  const name = (payer: boolean) =>
+    event.participants.find((p) => p.id === payment.dues.find((d) => d.payer === payer)?.participantId)?.name ?? "?";
+  return { from: name(true), to: name(false) };
+}
+
 function summary(event: MassikassiEvent, payment: Payment): string {
   const people = sortByName(event.participants);
   const names = (payer: boolean) => {
@@ -60,14 +67,23 @@ export function ExpenseList({
         {paymentsNewestFirst(event.payments).map((payment) => (
           <li key={payment.id}>
             <button
-              className={payment.id === highlight ? "row expense just-added" : "row expense"}
+              className={`row expense${payment.settlement ? " settlement" : ""}${payment.id === highlight ? " just-added" : ""}`}
               ref={payment.id === highlight ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}
               onClick={() => onOpen(payment)}
             >
-              <span className="row-main">
-                <strong>{payment.description}</strong>
-                <small className="muted">{summary(event, payment)}</small>
-              </span>
+              {payment.settlement ? (
+                <span className="row-main">
+                  <strong>
+                    {settlementNames(event, payment).from} → {settlementNames(event, payment).to}
+                  </strong>
+                  <small className="muted">Paid back</small>
+                </span>
+              ) : (
+                <span className="row-main">
+                  <strong>{payment.description}</strong>
+                  <small className="muted">{summary(event, payment)}</small>
+                </span>
+              )}
               <span className="row-end">
                 <strong className="num">{formatMoney(payment.amount)}</strong>
                 <small className="muted">{formatDate(payment.created)}</small>

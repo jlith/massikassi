@@ -34,6 +34,8 @@ export interface PaymentInput {
   /** ...or each person's share set by hand, by participant id. */
   shares?: Record<string, string>;
   created?: string;
+  /** A settle-up payment ("Mark paid"): one payer, one person paid back in sharerIds. */
+  settlement?: true;
   /** When editing: the `modified` time of the version that was opened, so a newer edit isn't overwritten. */
   ifModified?: string;
 }

@@ -217,5 +217,6 @@ describe("moneyTotals (display only)", () => {
     const { moneyTotals } = await import("../src/event");
     expect(moneyTotals([{ amount: 123.45 }, { amount: 40 }, { amount: -50 }])).toEqual({ spent: 16345, received: 5000 });
     expect(moneyTotals([])).toEqual({ spent: 0, received: 0 });
+    expect(moneyTotals([{ amount: 30 }, { amount: 10, settlement: true }])).toEqual({ spent: 3000, received: 0 });
   });
 });

@@ -155,6 +155,20 @@ function paymentFields(event: MassikassiEvent, body: Body) {
   const description = text(body, "description", LIMITS.description, "Description");
   const amount = parseAmount(body.amount);
   const payerIds = ids(body, "payerIds", event, "Paid by");
+  if (body.settlement === true) {
+    // "Mark paid": one person pays one other person back. Divided like any payment.
+    const sharerIds = ids(body, "sharerIds", event, "Paid to");
+    if (amount < 0 || payerIds.length !== 1 || sharerIds.length !== 1 || payerIds[0] === sharerIds[0] || body.shares) {
+      throw bad("A settle-up payment goes from one person to one other person");
+    }
+    return {
+      description,
+      amount,
+      split: "equal" as const,
+      settlement: true as const,
+      dues: divideAmong(event.participants, amount, payerIds, sharerIds),
+    };
+  }
   if (body.shares === undefined || body.shares === null) {
     const sharerIds = ids(body, "sharerIds", event, "Shared by");
     return { description, amount, split: "equal" as const, dues: divideAmong(event.participants, amount, payerIds, sharerIds) };
@@ -198,8 +212,9 @@ export function editPayment(event: MassikassiEvent, paymentId: string, body: Bod
   const existing = findPayment(event, paymentId);
   checkVersion(existing, body.ifModified);
   const fields = paymentFields(event, body);
+  const { settlement: _wasSettlement, ...rest } = existing;
   const updated: Payment = {
-    ...existing,
+    ...rest,
     ...fields,
     created: timestamp(body.created, existing.created),
     // Always later than before, even within the same millisecond: it doubles as the version clients send back.
@@ -286,6 +301,7 @@ export function restorePayment(event: MassikassiEvent, body: Body, now = new Dat
     modified: now.toISOString(),
     dues,
     ...(value.split === "custom" ? { split: "custom" as const } : {}),
+    ...(value.settlement === true ? { settlement: true as const } : {}),
   };
   return logged({ ...event, payments: [...event.payments, payment] }, { kind: "expenseRestored", description, amount }, now);
 }

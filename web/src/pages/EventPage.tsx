@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { MassikassiEvent, Participant, Payment } from "../../../shared/src/event";
 import { settle } from "../../../shared/src/event";
+import type { Transfer } from "../../../shared/src/costSharing";
 import { api, ApiError } from "../api";
 import { ChangeLog } from "../components/ChangeLog";
 import { BalancesView } from "../components/BalancesView";
 import { EventHeader } from "../components/EventHeader";
 import { ExpenseList } from "../components/ExpenseList";
 import { ExpenseSheet } from "../components/ExpenseSheet";
+import { SettleSheet, type Settling } from "../components/SettleSheet";
 import { PeopleView } from "../components/PeopleView";
 import { Toast, type ToastContent } from "../components/Toast";
 import { formatMoney } from "../format";
@@ -37,6 +39,8 @@ export function EventPage({ code }: { code: string }) {
   const [tab, setTab] = useState<Tab>("balances");
   // undefined = closed, null = new expense, Payment = editing
   const [editing, setEditing] = useState<Payment | null>();
+  // "Mark paid", or editing a settle-up payment.
+  const [settling, setSettling] = useState<Settling>();
   // The expense that was just added, highlighted briefly in the list.
   const [justAdded, setJustAdded] = useState<string>();
   const firstLoad = useRef(true);
@@ -110,9 +114,25 @@ export function EventPage({ code }: { code: string }) {
   }
 
   const onPaymentDeleted = (payment: Payment) =>
-    offerUndo(`Deleted “${payment.description}” ${formatMoney(payment.amount)}`, () => api.restorePayment(code, payment));
+    offerUndo(
+      payment.settlement
+        ? `Deleted payment ${payment.description} ${formatMoney(payment.amount)}`
+        : `Deleted “${payment.description}” ${formatMoney(payment.amount)}`,
+      () => api.restorePayment(code, payment),
+    );
   const onPersonRemoved = (person: Participant) =>
     offerUndo(`Removed ${person.name}`, () => api.restoreParticipant(code, person));
+
+  function openPayment(payment: Payment) {
+    if (!payment.settlement) return setEditing(payment);
+    const id = (payer: boolean) => payment.dues.find((d) => d.payer === payer)?.participantId ?? "";
+    setSettling({ payment, fromId: id(true), toId: id(false), cents: Math.round(payment.amount * 100) });
+  }
+
+  function markPaid(transfer: Transfer) {
+    const id = (name: string) => event?.participants.find((p) => p.name === name)?.id ?? "";
+    setSettling({ fromId: id(transfer.from), toId: id(transfer.to), cents: transfer.amount });
+  }
 
   const resolution = useMemo(() => (event ? settle(event) : undefined), [event]);
 
@@ -153,7 +173,7 @@ export function EventPage({ code }: { code: string }) {
           <ExpenseList
             event={event}
             highlight={justAdded}
-            onOpen={setEditing}
+            onOpen={openPayment}
             onAdd={() => setEditing(null)}
             onAddPeople={showPeople}
           />
@@ -161,7 +181,7 @@ export function EventPage({ code }: { code: string }) {
         </section>
         <aside className="side">
           <section className="panel" data-active={tab === "balances"} aria-label="Balances">
-            <BalancesView event={event} resolution={resolution} onAddPeople={showPeople} />
+            <BalancesView event={event} resolution={resolution} onAddPeople={showPeople} onMarkPaid={markPaid} />
           </section>
           <section className="panel" data-active={tab === "people"} aria-label="People">
             <PeopleView event={event} resolution={resolution} mutate={mutate} onRemoved={onPersonRemoved} />
@@ -181,6 +201,16 @@ export function EventPage({ code }: { code: string }) {
           onAdded={(updated) => onAdded(event, updated)}
           onDeleted={onPaymentDeleted}
           onClose={() => setEditing(undefined)}
+        />
+      )}
+      {settling && (
+        <SettleSheet
+          event={event}
+          settling={settling}
+          mutate={mutate}
+          onSaved={setToast}
+          onDeleted={onPaymentDeleted}
+          onClose={() => setSettling(undefined)}
         />
       )}
       {toast && <Toast toast={toast} onDone={() => setToastContent(undefined)} />}
