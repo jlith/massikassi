@@ -5,6 +5,7 @@ import { formatDate } from "../format";
 import type { Mutate } from "../pages/EventPage";
 import { LocalePicker } from "./LocalePicker";
 import { Logo } from "./Logo";
+import { ThemePicker } from "./ThemePicker";
 
 export function EventHeader({
   event,
@@ -46,6 +47,7 @@ export function EventHeader({
       <div className="topbar">
         <Logo small />
         <div className="topbar-actions">
+          <ThemePicker />
           <LocalePicker />
           <button className="button small" onClick={share}>
             Share link

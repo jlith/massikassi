@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
 import { availableLocales, setLocale, useLocale } from "../locale";
+import { Dropdown } from "./Dropdown";
 
 /**
  * Short form of a locale tag: "fi-FI" -> "fi", "sv-SE" -> "sv", "en-US" -> "en",
@@ -26,8 +26,6 @@ function sample(locale: string): string {
 /** A button showing the current format ("fi"), opening a list of the browser's languages. */
 export function LocalePicker() {
   const locale = useLocale();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
 
   // One entry per short tag: "en" and "en-US" would look identical.
   const seen = new Set<string>();
@@ -38,34 +36,14 @@ export function LocalePicker() {
     return true;
   });
 
-  useEffect(() => {
-    if (!open) return;
-    const close = (e: Event) => {
-      if (e instanceof KeyboardEvent ? e.key === "Escape" : !root.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("pointerdown", close);
-    document.addEventListener("keydown", close);
-    return () => {
-      document.removeEventListener("pointerdown", close);
-      document.removeEventListener("keydown", close);
-    };
-  }, [open]);
-
   return (
-    <div className="locale-picker" ref={root}>
-      <button
-        type="button"
-        className="button small"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={`Number and date format: ${shortTag(locale)}`}
-        title="Number and date format"
-        onClick={() => setOpen(!open)}
-      >
-        {shortTag(locale)}
-      </button>
-      {open && (
-        <div className="locale-menu card" role="listbox" aria-label="Number and date format">
+    <Dropdown
+      label={shortTag(locale)}
+      buttonLabel={`Number and date format: ${shortTag(locale)}`}
+      menuLabel="Number and date format"
+    >
+      {(close) => (
+        <>
           {locales.map((l) => (
             <button
               key={l}
@@ -75,7 +53,7 @@ export function LocalePicker() {
               className="locale-option"
               onClick={() => {
                 setLocale(l);
-                setOpen(false);
+                close();
               }}
             >
               <strong>{shortTag(l)}</strong>
@@ -83,8 +61,8 @@ export function LocalePicker() {
             </button>
           ))}
           {locales.length < 2 && <p className="hint muted">Add languages in your browser's settings to get more choices.</p>}
-        </div>
+        </>
       )}
-    </div>
+    </Dropdown>
   );
 }

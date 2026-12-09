@@ -1,0 +1,487 @@
+/*
+ * Comic theme: greyscale ink drawing with halftone dot shading.
+ * Everything here applies only under <html data-theme="comic">, so the standard look is untouched.
+ *
+ * - Tone comes from halftone dots and hatching (CSS radial/linear gradients), never colour.
+ * - Outlines are drawn on a ::before layer that goes through the #rough SVG filter in index.html,
+ *   so the edges wobble while the text inside stays sharp.
+ * - Fonts: Bangers (headings, buttons) and Patrick Hand (body), both SIL OFL, self-hosted from
+ *   src/fonts. They are only downloaded when this theme is on.
+ */
+
+@font-face {
+  font-family: "Bangers";
+  font-display: swap;
+  src: url("./fonts/bangers-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Bangers";
+  font-display: swap;
+  src: url("./fonts/bangers-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "Patrick Hand";
+  font-display: swap;
+  src: url("./fonts/patrick-hand-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Patrick Hand";
+  font-display: swap;
+  src: url("./fonts/patrick-hand-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root[data-theme="comic"] {
+  --ink: #141414;
+  --paper: #f4f2ec;
+  --white: #fffefa;
+  --bg: var(--paper);
+  --surface: var(--white);
+  --text: var(--ink);
+  --muted: #5c5a55;
+  --line: var(--ink);
+  --brand: var(--ink);
+  --brand-strong: var(--ink);
+  --brand-soft: #e4e1d8;
+  --plus: var(--ink);
+  --minus: var(--ink);
+  --danger: var(--ink);
+  --on-brand: var(--white);
+  --shadow: none;
+  --display: "Bangers", "Impact", "Arial Black", sans-serif;
+  --hand: "Patrick Hand", "Comic Sans MS", "Segoe Print", system-ui, sans-serif;
+
+  /* Halftone: an offset double grid of dots; the dot size sets the tone */
+  --dots-light:
+    radial-gradient(circle, var(--ink) 0.8px, transparent 1.2px) 0 0 / 6px 6px,
+    radial-gradient(circle, var(--ink) 0.8px, transparent 1.2px) 3px 3px / 6px 6px;
+  --dots-mid:
+    radial-gradient(circle, var(--ink) 1.3px, transparent 1.7px) 0 0 / 6px 6px,
+    radial-gradient(circle, var(--ink) 1.3px, transparent 1.7px) 3px 3px / 6px 6px;
+  --hatch: repeating-linear-gradient(-45deg, var(--ink) 0 1.6px, transparent 1.6px 5px);
+  --paper-dots: radial-gradient(circle, rgb(20 20 20 / 7%) 0.9px, transparent 1.3px) 0 0 / 5px 5px;
+
+  /* Uneven corner radii read as hand-drawn */
+  --wobble: 14px 6px 16px 5px / 5px 16px 6px 14px;
+  --wobble-small: 10px 5px 11px 4px / 4px 11px 5px 10px;
+  --wobble-pill: 24px 18px 26px 16px / 18px 26px 16px 24px;
+
+  color-scheme: light;
+  font-family: var(--hand);
+  font-size: 18px;
+  background: var(--paper-dots), var(--paper);
+}
+
+/* ---------- Ink outline layer ---------- */
+
+:root[data-theme="comic"] :is(.card, .button, .tab, .toggle, .share-name) {
+  isolation: isolate;
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  --fill: var(--white);
+  --edge: var(--wobble);
+}
+
+:root[data-theme="comic"] :is(.card:not(.locale-menu), .button:not(.fab), .tab, .share-name) {
+  position: relative;
+}
+
+:root[data-theme="comic"] :is(.card, .button, .tab, .toggle, .share-name)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--fill);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--edge);
+  filter: url(#rough);
+}
+
+/* Halftone drop shadow, offset like a printed panel */
+:root[data-theme="comic"] :is(.card, .button.primary)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  transform: translate(6px, 6px);
+  background: var(--dots-mid);
+  border-radius: var(--edge);
+}
+
+:root[data-theme="comic"] .button.primary::after {
+  transform: translate(4px, 4px);
+}
+
+/* ---------- Type ---------- */
+
+:root[data-theme="comic"] :is(h1, .logo, .button, .tab, label > span, legend, .empty-title) {
+  font-family: var(--display);
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}
+
+:root[data-theme="comic"] h1 {
+  font-size: 2.4rem;
+  line-height: 1.05;
+  transform: rotate(-1.2deg);
+  transform-origin: left;
+  text-shadow: 3px 3px 0 #b9b6ae;
+}
+
+:root[data-theme="comic"] .hero h1 {
+  font-size: 2.6rem;
+}
+
+:root[data-theme="comic"] h1 .icon-button {
+  text-shadow: none;
+  font-family: var(--hand);
+  font-size: 1.4rem;
+}
+
+:root[data-theme="comic"] :is(strong, b) {
+  font-weight: 400;
+}
+
+:root[data-theme="comic"] .logo {
+  font-size: 1.5rem;
+  text-transform: uppercase;
+}
+
+:root[data-theme="comic"] .logo img {
+  filter: grayscale(1) contrast(1.6) brightness(0.6);
+}
+
+:root[data-theme="comic"] .logo.small {
+  font-size: 1.3rem;
+}
+
+:root[data-theme="comic"] .topbar-actions .button.small {
+  padding-left: 0.7rem;
+  padding-right: 0.7rem;
+  white-space: nowrap;
+}
+
+/* Section headings as a comic caption box */
+:root[data-theme="comic"] h2 {
+  display: inline-block;
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 1.15rem;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.6rem 0;
+  background: var(--white);
+  border: 2.5px solid var(--ink);
+  border-radius: 3px 4px 2px 5px;
+  box-shadow: 4px 4px 0 -1px #8d8a83;
+  transform: rotate(-1deg);
+}
+
+:root[data-theme="comic"] .card.form h2 {
+  align-self: flex-start;
+}
+
+:root[data-theme="comic"] label > span,
+:root[data-theme="comic"] legend {
+  font-size: 1rem;
+}
+
+:root[data-theme="comic"] .muted {
+  color: var(--muted);
+}
+
+:root[data-theme="comic"] .plus,
+:root[data-theme="comic"] .minus {
+  color: var(--ink);
+}
+
+/* ---------- Buttons ---------- */
+
+:root[data-theme="comic"] .button {
+  --edge: var(--wobble-pill);
+  font-size: 1.1rem;
+  text-transform: uppercase;
+  padding-top: 0.7rem;
+  color: var(--ink);
+}
+
+:root[data-theme="comic"] .button.small {
+  font-size: 1rem;
+  padding-top: 0.45rem;
+}
+
+:root[data-theme="comic"] .button.primary {
+  --fill: var(--ink);
+  color: var(--white);
+}
+
+:root[data-theme="comic"] .button.primary:hover {
+  background: transparent;
+}
+
+:root[data-theme="comic"] .button.ghost::before {
+  border-style: dashed;
+}
+
+:root[data-theme="comic"] .button:not(.primary):hover {
+  --fill: var(--brand-soft);
+}
+
+:root[data-theme="comic"] .fab {
+  transform: rotate(-2deg);
+  font-size: 1.3rem;
+  padding: 0.85rem 1.5rem 0.6rem;
+  box-shadow: none;
+}
+
+:root[data-theme="comic"] .icon-button:hover {
+  background: var(--dots-light), var(--white);
+}
+
+:root[data-theme="comic"] .link {
+  color: var(--ink);
+  text-decoration: underline dotted 2px;
+  text-underline-offset: 4px;
+}
+
+:root[data-theme="comic"] a {
+  color: var(--ink);
+}
+
+:root[data-theme="comic"] :is(input, button, a):focus-visible,
+:root[data-theme="comic"] .toggle:focus-within {
+  outline: 3px dashed var(--ink);
+  outline-offset: 3px;
+}
+
+/* ---------- Tabs ---------- */
+
+:root[data-theme="comic"] .tabs {
+  background: var(--paper-dots), var(--paper);
+  gap: 0.5rem;
+}
+
+:root[data-theme="comic"] .tab {
+  --edge: var(--wobble-small);
+  font-size: 1.15rem;
+  text-transform: uppercase;
+  color: var(--ink);
+  padding-top: 0.25rem;
+}
+
+:root[data-theme="comic"] .tab:nth-child(2) {
+  --edge: 5px 12px 4px 11px / 11px 4px 12px 5px;
+}
+
+:root[data-theme="comic"] .tab[aria-selected="true"] {
+  --fill: var(--ink);
+  color: var(--white);
+  background: transparent;
+  box-shadow: none;
+  outline: 0;
+}
+
+/* ---------- Lists and cards ---------- */
+
+:root[data-theme="comic"] .list {
+  overflow: visible;
+}
+
+:root[data-theme="comic"] .list > li + li {
+  border-top: 0;
+  background: linear-gradient(90deg, transparent 12px, var(--ink) 12px, var(--ink) calc(100% - 12px), transparent calc(100% - 12px))
+    top / 100% 2px no-repeat;
+}
+
+:root[data-theme="comic"] button.row:hover {
+  background: var(--dots-light);
+  background-clip: content-box;
+}
+
+:root[data-theme="comic"] .row-main strong {
+  font-size: 1.15rem;
+}
+
+:root[data-theme="comic"] .num {
+  font-size: 1.1rem;
+}
+
+/* Settle up: the amount as a little stamped box */
+:root[data-theme="comic"] .transfer strong {
+  font-family: var(--display);
+  letter-spacing: 0.05em;
+  font-size: 1.15rem;
+  text-transform: uppercase;
+}
+
+:root[data-theme="comic"] .transfer .num {
+  padding: 0.1rem 0.5rem 0;
+  border: 2.5px solid var(--ink);
+  border-radius: 3px 6px 4px 5px;
+  transform: rotate(1deg);
+}
+
+/* Balance bars: solid ink = gets back, hatched = owes. The sign says it too. */
+:root[data-theme="comic"] .bar {
+  height: 18px;
+  padding: 2px;
+  background: var(--white);
+  border: 2.5px solid var(--ink);
+  border-radius: 9px 6px 10px 5px / 5px 9px 6px 10px;
+}
+
+:root[data-theme="comic"] .bar-fill {
+  border-radius: 4px;
+}
+
+:root[data-theme="comic"] .bar-fill.plus {
+  background: var(--ink);
+}
+
+:root[data-theme="comic"] .bar-fill.minus {
+  background: var(--hatch);
+}
+
+:root[data-theme="comic"] .avatar {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 0.95rem;
+  letter-spacing: 0.04em;
+  width: 40px;
+  height: 40px;
+  color: var(--ink);
+  background: var(--dots-light), var(--white);
+  border: 2.5px solid var(--ink);
+  border-radius: 50% 46% 52% 48%;
+  text-shadow:
+    0 0 3px var(--white),
+    0 0 3px var(--white),
+    0 0 3px var(--white);
+}
+
+/* ---------- Forms ---------- */
+
+:root[data-theme="comic"] input {
+  font-family: var(--hand);
+  background: var(--white);
+  border: 2.5px solid var(--ink);
+  border-radius: var(--wobble-small);
+  font-size: 1.05rem;
+}
+
+:root[data-theme="comic"] .toggle,
+:root[data-theme="comic"] .share-name {
+  --edge: var(--wobble-pill);
+  font-size: 1.05rem;
+}
+
+:root[data-theme="comic"] :is(.toggle.on, .share.on .share-name) {
+  --fill: var(--ink);
+  color: var(--white);
+  background: transparent;
+  border-color: transparent;
+}
+
+:root[data-theme="comic"] .toggle.on .toggle-share {
+  color: var(--white);
+  opacity: 0.85;
+}
+
+:root[data-theme="comic"] .share-name input {
+  accent-color: var(--ink);
+}
+
+:root[data-theme="comic"] .toggle .toggle-name,
+:root[data-theme="comic"] .share-name {
+  font-weight: 400;
+}
+
+:root[data-theme="comic"] .unallocated {
+  color: var(--ink);
+  text-decoration: underline wavy;
+}
+
+/* ---------- Expense sheet ---------- */
+
+:root[data-theme="comic"] .sheet {
+  background: var(--white);
+  border: 3px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 26px 30px 0 0 / 22px 26px 0 0;
+}
+
+@media (min-width: 640px) {
+  :root[data-theme="comic"] .sheet {
+    border-bottom: 3px solid var(--ink);
+    border-radius: var(--wobble);
+    box-shadow: 8px 8px 0 -2px #8d8a83;
+  }
+}
+
+:root[data-theme="comic"] .sheet h2 {
+  font-size: 1.5rem;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+}
+
+:root[data-theme="comic"] .sheet::backdrop {
+  background:
+    radial-gradient(circle, rgb(20 20 20 / 55%) 1.6px, transparent 2px) 0 0 / 6px 6px,
+    radial-gradient(circle, rgb(20 20 20 / 55%) 1.6px, transparent 2px) 3px 3px / 6px 6px;
+}
+
+:root[data-theme="comic"] .sheet-actions {
+  background: var(--white);
+  padding-bottom: 6px;
+}
+
+/* ---------- Menus and toast ---------- */
+
+:root[data-theme="comic"] .locale-menu {
+  --edge: var(--wobble-small);
+}
+
+:root[data-theme="comic"] .locale-option {
+  font-family: var(--hand);
+}
+
+:root[data-theme="comic"] .locale-option:hover,
+:root[data-theme="comic"] .locale-option[aria-selected="true"] {
+  background: var(--brand-soft);
+}
+
+:root[data-theme="comic"] .locale-option[aria-selected="true"] {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+:root[data-theme="comic"] .toast {
+  background: var(--ink);
+  color: var(--white);
+  border-radius: var(--wobble);
+  box-shadow: 6px 6px 0 -1px #8d8a83;
+}
+
+:root[data-theme="comic"] .error {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+:root[data-theme="comic"] .error::before {
+  content: "⚠ ";
+}

@@ -3,6 +3,7 @@ import { LIMITS } from "../../../shared/src/event";
 import { api } from "../api";
 import { LocalePicker } from "../components/LocalePicker";
 import { Logo } from "../components/Logo";
+import { ThemePicker } from "../components/ThemePicker";
 import { formatDate } from "../format";
 import { forgetEvent, getRecent, rememberEvent } from "../recent";
 import { eventPath, navigate } from "../router";
@@ -34,7 +35,10 @@ export function HomePage() {
       <header className="hero">
         <div className="topbar">
           <Logo />
-          <LocalePicker />
+          <div className="topbar-actions">
+            <ThemePicker />
+            <LocalePicker />
+          </div>
         </div>
         <h1>Share costs with your group</h1>
         <p className="lead">

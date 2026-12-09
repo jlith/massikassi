@@ -761,7 +761,9 @@ button.row:hover {
   color: var(--danger);
 }
 
+/* Menus open below the whole group and line up with its right edge, so they stay on screen */
 .topbar-actions {
+  position: relative;
   display: flex;
   gap: 0.5rem;
   align-items: center;
@@ -769,6 +771,10 @@ button.row:hover {
 
 .locale-picker {
   position: relative;
+}
+
+.topbar-actions .locale-picker {
+  position: static;
 }
 
 .locale-menu {
@@ -810,4 +816,48 @@ button.row:hover {
 .locale-option strong,
 .locale-option span {
   white-space: nowrap;
+}
+
+/* Theme picker */
+.theme-option {
+  justify-content: flex-start;
+}
+
+.theme-option-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.theme-option-text span {
+  font-size: 0.85rem;
+}
+
+.theme-swatch {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+}
+
+.theme-swatch.small {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+}
+
+.theme-swatch.standard {
+  background: linear-gradient(135deg, #0f766e 50%, #e3f3f1 50%);
+}
+
+.theme-swatch.comic {
+  border: 2px solid #141414;
+  background:
+    radial-gradient(circle, #141414 1.3px, transparent 1.7px) 0 0 / 6px 6px,
+    radial-gradient(circle, #141414 1.3px, transparent 1.7px) 3px 3px / 6px 6px,
+    #fffefa;
+}
+
+.svg-defs {
+  position: absolute;
 }

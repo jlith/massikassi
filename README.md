@@ -162,6 +162,12 @@ Amounts and dates are formatted with the browser's language (`navigator.language
 | `RATE_LIMIT_EMAIL_PER_DAY`, `RATE_LIMIT_EMAIL_GLOBAL_PER_DAY` | Invite email limits per IP and in total (defaults 3 and 200) |
 | `RATE_LIMIT_SALT` | Secret used to hash IP addresses. Set a long random value in Azure |
 
+### Themes
+
+The button left of the format button picks the look: **Standard** (teal, follows the system's light and dark mode, the default) or **Comic** (greyscale ink drawing with halftone dots and wobbly hand-drawn outlines). The choice is kept for a year in a `massikassi_theme` cookie and applied as `<html data-theme="comic">`. All Comic styles live in `web/src/theme-comic.css` and apply only under that attribute, so the standard look is untouched. The shaky outlines come from a small SVG filter (`#rough`) in `web/index.html`. In the Comic theme, a balance's direction is shown by its sign and bar pattern (solid ink for "gets back", hatched for "owes") instead of green and red.
+
+The Comic theme uses two fonts, self-hosted in `web/src/fonts` (latin and latin-ext subsets, about 85 KB together): Bangers for headings and buttons, Patrick Hand for text. Both are under the SIL Open Font License (license files next to them). The browser downloads them only when the Comic theme is on. They are not npm packages.
+
 ## Dependencies
 
 The project keeps its packages to a minimum. These are the direct dependencies and why each one is there.
