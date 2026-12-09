@@ -160,10 +160,6 @@
   text-transform: uppercase;
 }
 
-:root[data-theme="comic"] .logo img {
-  filter: grayscale(1) contrast(1.4);
-}
-
 /* The blocky wordmark gets the same shaky ink edge as the panels */
 :root[data-theme="comic"] .wordmark {
   filter: url(#rough);

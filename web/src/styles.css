@@ -158,11 +158,6 @@ a {
   font-size: 1.05rem;
 }
 
-/* The original pixel-art money bag: keep its pixels sharp when scaled up */
-.logo-icon {
-  image-rendering: pixelated;
-}
-
 .wordmark {
   display: block;
 }
