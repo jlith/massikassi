@@ -738,8 +738,10 @@ button.row:hover {
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  top: calc(0.75rem + env(safe-area-inset-top));
   transform: translateX(-50%);
+  cursor: pointer;
+  animation: toast-in 0.2s ease-out;
   width: min(92vw, 420px);
   padding: 0.8rem 1rem;
   border-radius: 12px;
@@ -747,6 +749,19 @@ button.row:hover {
   color: var(--bg);
   box-shadow: var(--shadow);
   z-index: 20;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -0.75rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
 }
 
 .link + .link {
