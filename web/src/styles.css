@@ -476,6 +476,31 @@ button.row {
   flex: 0 0 30%;
 }
 
+/*
+ * Every balance row shares one set of columns (name | bar | amount), so the amount column is as
+ * wide as the widest amount and all bars have the same length, whether the amount is 5,00 or
+ * 1 234,56. Browsers without subgrid keep the flex row above.
+ */
+@supports (grid-template-columns: subgrid) {
+  .list.balances {
+    display: grid;
+    grid-template-columns: minmax(0, 30%) minmax(0, 1fr) max-content;
+    column-gap: 0.75rem;
+  }
+
+  .list.balances > li,
+  .list.balances .balance-row {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+  }
+
+  .balance-row .num {
+    text-align: right;
+  }
+}
+
 .bar {
   flex: 1;
   height: 8px;
