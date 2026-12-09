@@ -142,7 +142,7 @@ export function ExpenseSheet({
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!description.trim()) return setError("Write what the expense was");
-    if (parsedAmount === undefined) return setError(`Enter the amount as a number, e.g. 12${decimalSeparator}50`);
+    if (parsedAmount === undefined) return setError(`Enter the amount as a number, e.g. 12${decimalSeparator()}50`);
     if (payerIds.length === 0) return setError("Pick who paid");
     if (sharerIds.length === 0) return setError("Pick who the expense is shared by");
     if (custom && invalidShare) return setError("Each share must be a number with at most two decimals");
@@ -207,7 +207,7 @@ export function ExpenseSheet({
               inputMode="decimal"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              placeholder={`0${decimalSeparator}00`}
+              placeholder={`0${decimalSeparator()}00`}
               required
             />
           </label>

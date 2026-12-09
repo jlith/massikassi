@@ -104,7 +104,7 @@ a {
 .page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom));
+  padding: 1rem 1rem 2rem;
 }
 
 .page.center {
@@ -715,4 +715,35 @@ button.row:hover {
 
 .link + .link {
   margin-left: 0.75rem;
+}
+
+.footer {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+}
+
+.locale-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+.locale-picker > span {
+  margin: 0;
+  font-weight: 500;
+}
+
+.locale-picker select {
+  font: inherit;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 0.45rem 0.6rem;
+  max-width: 100%;
 }

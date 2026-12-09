@@ -1,21 +1,39 @@
-const money = new Intl.NumberFormat(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+import { getLocale } from "./locale";
 
-/** Formats an amount in currency units, e.g. 1234.5 -> "1,234.50" (locale dependent). */
-export const formatMoney = (units: number) => money.format(units === 0 ? 0 : units);
+// Formatters are cached per locale, because creating them is relatively slow.
+const cache = new Map<string, Intl.NumberFormat | Intl.DateTimeFormat>();
+function cached<T extends Intl.NumberFormat | Intl.DateTimeFormat>(key: string, make: (locale: string) => T): T {
+  const locale = getLocale();
+  const id = `${locale}|${key}`;
+  if (!cache.has(id)) cache.set(id, make(locale));
+  return cache.get(id) as T;
+}
+
+/** Formats an amount in currency units, e.g. 1234.5 -> "1,234.50" or "1 234,50". */
+export const formatMoney = (units: number) =>
+  cached("money", (l) => new Intl.NumberFormat(l, { minimumFractionDigits: 2, maximumFractionDigits: 2 })).format(
+    units === 0 ? 0 : units,
+  );
 
 /** Formats an amount in cents. */
 export const formatCents = (cents: number) => formatMoney(cents / 100);
 
-/** The browser locale's decimal separator, e.g. "," for Finnish and "." for English. */
-export const decimalSeparator =
-  new Intl.NumberFormat(undefined).formatToParts(1.5).find((p) => p.type === "decimal")?.value ?? ".";
+/** The locale's decimal separator, e.g. "," for Finnish and "." for English. */
+export const decimalSeparator = () =>
+  cached("plain", (l) => new Intl.NumberFormat(l))
+    .formatToParts(1.5)
+    .find((p) => p.type === "decimal")?.value ?? ".";
 
 /** An amount as it should appear in an input: locale decimal separator, no grouping. */
 export const formatAmountInput = (units: number) =>
-  new Intl.NumberFormat(undefined, { useGrouping: false, minimumFractionDigits: units % 1 ? 2 : 0, maximumFractionDigits: 2 }).format(units);
+  cached(units % 1 ? "input2" : "input0", (l) =>
+    new Intl.NumberFormat(l, { useGrouping: false, minimumFractionDigits: units % 1 ? 2 : 0, maximumFractionDigits: 2 }),
+  ).format(units);
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", year: "numeric" });
-export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
+export const formatDate = (iso: string) =>
+  cached("date", (l) => new Intl.DateTimeFormat(l, { day: "numeric", month: "short", year: "numeric" })).format(
+    new Date(iso),
+  );
 
 /** ISO timestamp -> value for <input type="date"> in local time. */
 export function toDateInput(iso: string): string {

@@ -126,6 +126,10 @@ All routes are under `/api` and return the whole updated event as JSON.
 - In Azure, `web/staticwebapp.config.json` adds a strict Content Security Policy and `Referrer-Policy: no-referrer`, which keeps event links out of other sites' logs.
 - Anyone with an event's link can view and edit it. That is the product's access model.
 
+### Number and date format
+
+Amounts and dates are formatted with the browser's language (`navigator.language`). At the bottom of every page, people can pick another of their browser's languages (`navigator.languages`). The choice is kept for a year in a `massikassi_locale` cookie, which holds nothing but the language tag. Amounts can always be typed with a comma or a period.
+
 ### Settings (`api/local.settings.json`)
 
 | Setting | Purpose |
