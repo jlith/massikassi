@@ -13,11 +13,14 @@ function summary(event: MassikassiEvent, payment: Payment): string {
 export function ExpenseList({
   event,
   total,
+  highlight,
   onOpen,
   onAdd,
 }: {
   event: MassikassiEvent;
   total: number;
+  /** Id of an expense to highlight, e.g. one that was just added. */
+  highlight?: string;
   onOpen: (payment: Payment) => void;
   onAdd: () => void;
 }) {
@@ -47,7 +50,11 @@ export function ExpenseList({
       <ul className="list card">
         {paymentsNewestFirst(event.payments).map((payment) => (
           <li key={payment.id}>
-            <button className="row expense" onClick={() => onOpen(payment)}>
+            <button
+              className={payment.id === highlight ? "row expense just-added" : "row expense"}
+              ref={payment.id === highlight ? (el) => el?.scrollIntoView({ block: "nearest", behavior: "smooth" }) : undefined}
+              onClick={() => onOpen(payment)}
+            >
               <span className="row-main">
                 <strong>{payment.description}</strong>
                 <small className="muted">{summary(event, payment)}</small>

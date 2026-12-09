@@ -861,3 +861,27 @@ button.row:hover {
 .svg-defs {
   position: absolute;
 }
+
+/* A just-added expense flashes briefly. Uses theme variables, so it works in every theme. */
+.row.just-added {
+  animation: just-added 2.5s ease-out;
+}
+
+@keyframes just-added {
+  0%,
+  40% {
+    background: var(--brand-soft);
+    box-shadow: inset 4px 0 0 var(--brand);
+  }
+  100% {
+    background: transparent;
+    box-shadow: inset 4px 0 0 transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row.just-added {
+    animation: none;
+    background: var(--brand-soft);
+  }
+}
