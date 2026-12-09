@@ -225,6 +225,25 @@ fieldset {
   gap: 0.75rem;
 }
 
+/* Amount input with the ± sign button on its right */
+.amount-field {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.sign-button {
+  flex: none;
+  min-width: 2.75rem;
+  font: inherit;
+  font-size: 1.1rem;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
 /* Grid items default to min-width: auto, which lets wide content push past the column. */
 .two-col > * {
   display: block;

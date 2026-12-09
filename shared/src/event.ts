@@ -60,13 +60,15 @@ export const LIMITS = {
  * a positive number with at most two decimals. Thousands separators other
  * than spaces are not accepted, because "1,234" would be ambiguous.
  */
-export function parseAmountInput(input: unknown, allowZero = false): number | undefined {
+export function parseAmountInput(input: unknown, allowZero = false, allowNegative = false): number | undefined {
   if (typeof input === "number") input = String(input);
   if (typeof input !== "string") return undefined;
-  const raw = input.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".");
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return undefined;
+  // Intl formats negatives with U+2212 (e.g. "−10" in Finnish); accept it and "-".
+  const raw = input.replace(/[\s\u00a0\u202f]/g, "").replace(",", ".").replace("\u2212", "-");
+  if (!/^-?\d+(\.\d{1,2})?$/.test(raw)) return undefined;
   const amount = Number(raw);
-  return amount > 0 || (allowZero && amount === 0) ? amount : undefined;
+  if (amount === 0) return allowZero ? 0 : undefined;
+  return amount > 0 || allowNegative ? amount : undefined;
 }
 
 /** Payments newest first, as the legacy API returned them (ORDER BY created DESC). */
@@ -97,7 +99,7 @@ export const toCents = (units: number) => Math.round(units * 100);
 /**
  * Builds the dues for a payment whose shares the user set by hand.
  * `shares` maps participant id to cents; people with 0 cents are left out.
- * The shares must add up to the amount. Payers still split what they paid
+ * The shares must add up to the amount (negative shares for a negative amount). Payers still split what they paid
  * with the legacy algorithm. Order: sharers, then payers, as in divideAmong.
  */
 export function divideCustom(
@@ -109,7 +111,7 @@ export function divideCustom(
   const total = [...shares.values()].reduce((a, b) => a + b, 0);
   if (total !== toCents(amount)) throw new Error("Shares must add up to the amount");
   const sharers: StoredDue[] = participants
-    .filter((p) => (shares.get(p.id) ?? 0) > 0)
+    .filter((p) => (shares.get(p.id) ?? 0) !== 0)
     .map((p) => ({ participantId: p.id, payer: false, amount: -(shares.get(p.id)! / 100) }));
   const payers = divideAmong(participants, amount, payerIds, []);
   return [...sharers, ...payers];

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from "react";
 import {
   divideAmong,
   LIMITS,
@@ -28,18 +28,21 @@ function PersonToggle({
     <label className={checked ? "toggle on" : "toggle"}>
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
       <span className="toggle-name">{label}</span>
-      {share !== undefined && <span className="toggle-share num">{formatMoney(Math.abs(share))}</span>}
+      {share !== undefined && <span className="toggle-share num">{formatMoney(share)}</span>}
     </label>
   );
 }
 
-/** Shares typed by hand, by participant id. null = split equally. */
+/**
+ * Shares typed by hand, by participant id. null = split equally.
+ * Shares are typed without a sign; for a negative amount they count as negative.
+ */
 type CustomShares = Record<string, string> | null;
 
 function initialCustom(payment: Payment | null): CustomShares {
   if (payment?.split !== "custom") return null;
   return Object.fromEntries(
-    payment.dues.filter((d) => !d.payer).map((d) => [d.participantId, formatAmountInput(-d.amount)]),
+    payment.dues.filter((d) => !d.payer).map((d) => [d.participantId, formatAmountInput(Math.abs(d.amount))]),
   );
 }
 
@@ -59,6 +62,7 @@ export function ExpenseSheet({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const amountId = useId();
   const people = event.participants;
   const everyone = people.map((p) => p.id);
 
@@ -87,7 +91,8 @@ export function ExpenseSheet({
     return everyone.filter((p) => set.has(p));
   };
 
-  const parsedAmount = parseAmountInput(amount);
+  const parsedAmount = parseAmountInput(amount, false, true);
+  const negative = parsedAmount !== undefined && parsedAmount < 0;
 
   // Equal split preview, using exactly the same division the server stores.
   const equal = useMemo(() => {
@@ -95,7 +100,7 @@ export function ExpenseSheet({
     const dues = divideAmong(people, parsedAmount, payerIds, sharerIds);
     return {
       paid: new Map(dues.filter((d) => d.payer).map((d) => [d.participantId, d.amount])),
-      share: new Map(dues.filter((d) => !d.payer).map((d) => [d.participantId, -d.amount])),
+      share: new Map(dues.filter((d) => !d.payer).map((d) => [d.participantId, Math.abs(d.amount)])),
     };
   }, [parsedAmount, people, payerIds, sharerIds]);
 
@@ -106,7 +111,7 @@ export function ExpenseSheet({
   const invalidShare = customCents.some((c) => c === undefined);
   const unallocated =
     custom && parsedAmount !== undefined && !invalidShare
-      ? toCents(parsedAmount) - customCents.reduce<number>((sum, c) => sum + toCents(c!), 0)
+      ? toCents(Math.abs(parsedAmount)) - customCents.reduce<number>((sum, c) => sum + toCents(c!), 0)
       : 0;
 
   function toggleSharer(id: string, on: boolean) {
@@ -152,12 +157,13 @@ export function ExpenseSheet({
     if (unallocated !== 0) return setError("The shares must add up to the amount");
     setBusy(true);
     setError(undefined);
+    const signed = (share: string) => (negative ? `-${share.trim()}` : share);
     const body: PaymentInput = {
       description,
       amount: amount.trim(),
       payerIds,
       ...(custom
-        ? { shares: Object.fromEntries(sharerIds.map((id) => [id, custom[id] ?? "0"])) }
+        ? { shares: Object.fromEntries(sharerIds.map((id) => [id, signed(custom[id] ?? "0")])) }
         : { sharerIds }),
       created: fromDateInput(created, payment ? base : new Date().toISOString()),
     };
@@ -182,6 +188,12 @@ export function ExpenseSheet({
 
   const allShared = sharerIds.length === people.length;
 
+  // Phone number pads have no minus key, so the sign has its own button.
+  function flipSign() {
+    const trimmed = amount.trim();
+    setAmount(/^[-\u2212]/.test(trimmed) ? trimmed.slice(1) : `-${trimmed}`);
+  }
+
   return (
     <dialog ref={dialog} className="sheet" onClose={onClose} onCancel={onClose}>
       <form onSubmit={save} className="form" noValidate>
@@ -204,25 +216,46 @@ export function ExpenseSheet({
           />
         </label>
         <div className="two-col">
-          <label>
-            <span>Amount</span>
-            <input
-              className="num"
-              inputMode="decimal"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder={`0${decimalSeparator()}00`}
-              required
-            />
-          </label>
+          <div>
+            <label htmlFor={amountId}>
+              <span>Amount</span>
+            </label>
+            <div className="amount-field">
+              <input
+                id={amountId}
+                className="num"
+                inputMode="decimal"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder={`0${decimalSeparator()}00`}
+                required
+              />
+              <button
+                type="button"
+                className="sign-button"
+                aria-label="Make the amount negative or positive"
+                title="Negative or positive"
+                onClick={flipSign}
+              >
+                ±
+              </button>
+            </div>
+          </div>
           <label>
             <span>Date</span>
             <input type="date" value={created} onChange={(e) => setCreated(e.target.value)} required />
           </label>
         </div>
 
+        {negative && (
+          <p className="hint muted">
+            A negative amount is money received, like a refund or a loan from the group. Whoever received it owes
+            it to the people it's shared by.
+          </p>
+        )}
+
         <fieldset>
-          <legend>Paid by</legend>
+          <legend>{negative ? "Received by" : "Paid by"}</legend>
           <div className="toggles">
             {people.map((p) => (
               <PersonToggle

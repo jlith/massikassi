@@ -7,7 +7,7 @@ function summary(event: MassikassiEvent, payment: Payment): string {
   const sharers = payment.dues.filter((d) => !d.payer).map((d) => name(d.participantId));
   const everyone = sharers.length === event.participants.length && event.participants.length > 2;
   const split = everyone ? "everyone" : sharers.length > 3 ? `${sharers.length} people` : sharers.join(", ");
-  return `${payers.join(" & ")} paid · for ${split}${payment.split === "custom" ? " (custom split)" : ""}`;
+  return `${payers.join(" & ")} ${payment.amount < 0 ? "received" : "paid"} · for ${split}${payment.split === "custom" ? " (custom split)" : ""}`;
 }
 
 export function ExpenseList({
