@@ -1,7 +1,9 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import "./theme";
 import "./styles.css";
+import "./theme-comic.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
