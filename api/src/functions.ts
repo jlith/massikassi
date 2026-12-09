@@ -3,7 +3,8 @@ import type { MassikassiEvent } from "../../shared/src/event";
 import * as domain from "./domain";
 import { EVENT_CODE_PATTERN, HttpError } from "./domain";
 import { EMAIL_PATTERN, inviteEmail, sendEmail } from "./email";
-import { getStore } from "./store";
+import { clientNetwork, consume, limits, RateLimitError } from "./rateLimit";
+import { getCounter, getStore } from "./store";
 
 const MAX_BODY_BYTES = 20_000;
 
@@ -39,6 +40,10 @@ function handle(fn: (request: HttpRequest, context: InvocationContext) => Promis
       return await fn(request, context);
     } catch (e) {
       if (e instanceof HttpError) return json(e.status, { error: e.message });
+      if (e instanceof RateLimitError) {
+        const res = json(429, { error: "Too many requests from your network. Please try again later." });
+        return { ...res, headers: { ...res.headers, "Retry-After": String(e.retryAfterSeconds) } };
+      }
       context.error(e);
       return json(500, { error: "Something went wrong. Please try again." });
     }
@@ -81,13 +86,22 @@ route("createEvent", {
     const body = await readBody(request);
     const email = typeof body.email === "string" ? body.email.trim() : "";
     if (email && !EMAIL_PATTERN.test(email)) throw new HttpError(400, "Email address is not valid");
-    const event = await getStore().create(domain.createEvent(body));
+    const draft = domain.createEvent(body); // validate before counting
+    const network = clientNetwork(request.headers.get("x-forwarded-for"));
+    const counter = getCounter();
+    await consume(counter, network, limits.createEvent());
+    const event = await getStore().create(draft);
     if (email) {
       const link = `${baseUrl(request)}/e/${event.id}`;
       // Email is a convenience: never fail event creation because of it.
-      await sendEmail(inviteEmail(email, event.name, link), (m) => context.log(m)).catch((e) =>
-        context.warn("Sending the invite email failed", e),
-      );
+      try {
+        await consume(counter, network, limits.email());
+        await consume(counter, "all", limits.emailGlobal());
+        await sendEmail(inviteEmail(email, event.name, link), (m) => context.log(m));
+      } catch (e) {
+        if (e instanceof RateLimitError) context.warn("Invite email skipped: email rate limit reached");
+        else context.warn("Sending the invite email failed", e);
+      }
     }
     return json(201, event);
   }),

@@ -2,12 +2,13 @@ import { HttpRequest, InvocationContext } from "@azure/functions";
 import { beforeEach, describe, expect, it } from "vitest";
 import { settle, type MassikassiEvent } from "../../shared/src/event";
 import { routes } from "../src/functions";
-import { MemoryEventStore, setStore } from "../src/store";
+import { MemoryCounter } from "../src/rateLimit";
+import { MemoryEventStore, setCounter, setStore } from "../src/store";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** Finds the function whose route template matches, like the Functions host does. */
-async function call(method: Method, path: string, body?: unknown) {
+async function call(method: Method, path: string, body?: unknown, headers: Record<string, string> = {}) {
   for (const r of routes) {
     if (!r.methods.includes(method)) continue;
     const names: string[] = [];
@@ -21,10 +22,15 @@ async function call(method: Method, path: string, body?: unknown) {
       url: `http://localhost/api/${path}`,
       method,
       params,
+      headers,
       body: body === undefined ? undefined : { string: JSON.stringify(body) },
     });
     const res = await r.handler(request, new InvocationContext({ functionName: r.name, logHandler: () => {} }));
-    return { status: res.status ?? 200, body: (res as { jsonBody?: unknown }).jsonBody as any };
+    return {
+      status: res.status ?? 200,
+      body: (res as { jsonBody?: unknown }).jsonBody as any,
+      headers: (res as { headers?: Record<string, string> }).headers ?? {},
+    };
   }
   throw new Error(`no route for ${method} ${path}`);
 }
@@ -34,12 +40,39 @@ const id = (name: string) => event.participants.find((p) => p.name === name)!.id
 
 beforeEach(async () => {
   setStore(new MemoryEventStore());
+  setCounter(new MemoryCounter());
   const created = await call("POST", "events", { name: "Cabin trip", creatorName: "Liisa" });
   expect(created.status).toBe(201);
   event = created.body;
   for (const name of ["Matti", "Pekka"]) {
     event = (await call("POST", `events/${event.id}/participants`, { name })).body;
   }
+});
+
+describe("rate limits", () => {
+  it("limits new events per IP per hour", async () => {
+    const create = (ip: string) => call("POST", "events", { name: "E", creatorName: "A" }, { "x-forwarded-for": ip });
+    // beforeEach already created one event from the "unknown" network
+    for (let i = 0; i < 10; i++) expect((await create("203.0.113.7:51234")).status).toBe(201);
+    const limited = await create("203.0.113.7:40000");
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers["Retry-After"])).toBeGreaterThan(0);
+    expect((await create("198.51.100.1")).status).toBe(201);
+  });
+
+  it("does not count invalid requests", async () => {
+    for (let i = 0; i < 15; i++) {
+      expect((await call("POST", "events", { name: "" }, { "x-forwarded-for": "192.0.2.1" })).status).toBe(400);
+    }
+    expect((await call("POST", "events", { name: "E", creatorName: "A" }, { "x-forwarded-for": "192.0.2.1" })).status).toBe(201);
+  });
+
+  it("still creates the event when the email limit is reached", async () => {
+    for (let i = 0; i < 5; i++) {
+      const res = await call("POST", "events", { name: "E", creatorName: "A", email: "a@example.com" }, { "x-forwarded-for": "192.0.2.9" });
+      expect(res.status).toBe(201);
+    }
+  });
 });
 
 describe("events API", () => {
@@ -148,6 +181,28 @@ describe("events API", () => {
   it("keeps at least one person in an event", async () => {
     for (const name of ["Matti", "Pekka"]) await call("DELETE", `events/${event.id}/participants/${id(name)}`);
     expect((await call("DELETE", `events/${event.id}/participants/${id("Liisa")}`)).status).toBe(409);
+  });
+
+  it("caps an event at 50 people", async () => {
+    for (let i = 4; i <= 50; i++) {
+      expect((await call("POST", `events/${event.id}/participants`, { name: `P${i}` })).status).toBe(200);
+    }
+    const res = await call("POST", `events/${event.id}/participants`, { name: "One too many" });
+    expect(res.status).toBe(400);
+  });
+
+  it("says the event is full instead of failing when the document would be too big", async () => {
+    setStore(new MemoryEventStore(4000));
+    event = (await call("POST", "events", { name: "Small", creatorName: "A" })).body;
+    const body = { description: "x".repeat(100), amount: "10", payerIds: [event.participants[0].id], sharerIds: [event.participants[0].id] };
+    let res;
+    do res = await call("POST", `events/${event.id}/payments`, body);
+    while (res.status === 200);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/event is full/);
+    // Deleting an expense still works, so the event isn't stuck.
+    const current = (await call("GET", `events/${event.id}`)).body;
+    expect((await call("DELETE", `events/${event.id}/payments/${current.payments[0].id}`)).status).toBe(200);
   });
 
   it("renames the event and people", async () => {

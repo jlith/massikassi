@@ -1,6 +1,7 @@
 import { CosmosClient, type Container } from "@azure/cosmos";
-import type { MassikassiEvent } from "../../shared/src/event";
+import { LIMITS, type MassikassiEvent } from "../../shared/src/event";
 import { HttpError } from "./domain";
+import { CosmosCounter, MemoryCounter, type Counter } from "./rateLimit";
 
 export interface EventStore {
   get(code: string): Promise<MassikassiEvent | undefined>;
@@ -10,12 +11,21 @@ export interface EventStore {
 }
 
 const notFound = () => new HttpError(404, "Event not found");
+
+/** Refuses a change that would make the event's document too big for Cosmos DB. */
+export function ensureFits(event: MassikassiEvent, maxBytes: number = LIMITS.maxEventBytes) {
+  if (Buffer.byteLength(JSON.stringify(event)) > maxBytes) {
+    throw new HttpError(409, "This event is full and can't take more expenses. Start a new event to keep going.");
+  }
+}
 const MAX_RETRIES = 10;
 const pause = (attempt: number) => new Promise((r) => setTimeout(r, Math.random() * 25 * (attempt + 1)));
 
 /** Keeps events in process memory. For tests and for trying the app without Docker. */
 export class MemoryEventStore implements EventStore {
   private events = new Map<string, MassikassiEvent>();
+
+  constructor(private maxBytes: number = LIMITS.maxEventBytes) {}
 
   async get(code: string) {
     const event = this.events.get(code);
@@ -32,6 +42,7 @@ export class MemoryEventStore implements EventStore {
     const current = await this.get(code);
     if (!current) throw notFound();
     const next = change(current);
+    ensureFits(next, this.maxBytes);
     this.events.set(code, structuredClone(next));
     return structuredClone(next);
   }
@@ -49,8 +60,11 @@ export class CosmosEventStore implements EventStore {
   private client: CosmosClient;
   private containerPromise?: Promise<Container>;
 
-  constructor(private options: { endpoint: string; key: string; database: string; container: string; createIfMissing: boolean }) {
-    this.client = new CosmosClient({ endpoint: options.endpoint, key: options.key });
+  constructor(
+    private options: { endpoint: string; key: string; database: string; container: string; createIfMissing: boolean },
+    client?: CosmosClient,
+  ) {
+    this.client = client ?? new CosmosClient({ endpoint: options.endpoint, key: options.key });
   }
 
   private get ready(): Promise<Container> {
@@ -96,7 +110,9 @@ export class CosmosEventStore implements EventStore {
     for (let attempt = 0; ; attempt++) {
       const doc = await this.read(code);
       if (!doc) throw notFound();
-      const next: CosmosDoc = { ...change(strip(doc)), type: "event", schemaVersion: 1 };
+      const changed = change(strip(doc));
+      ensureFits(changed);
+      const next: CosmosDoc = { ...changed, type: "event", schemaVersion: 1 };
       try {
         const { resource } = await container
           .item(code, code)
@@ -115,27 +131,53 @@ export class CosmosEventStore implements EventStore {
 }
 
 let store: EventStore | undefined;
+let counter: Counter | undefined;
+let client: CosmosClient | undefined;
+
+const useMemory = () => (process.env.STORAGE ?? "cosmos").toLowerCase() === "memory";
+
+function cosmosSettings() {
+  const endpoint = process.env.COSMOS_ENDPOINT;
+  const key = process.env.COSMOS_KEY;
+  if (!endpoint || !key) throw new Error("COSMOS_ENDPOINT and COSMOS_KEY must be set (or set STORAGE=memory)");
+  client ??= new CosmosClient({ endpoint, key });
+  return {
+    client,
+    endpoint,
+    key,
+    database: process.env.COSMOS_DATABASE ?? "massikassi",
+    container: process.env.COSMOS_CONTAINER ?? "events",
+    createIfMissing: process.env.COSMOS_CREATE_IF_MISSING === "true",
+  };
+}
 
 export function getStore(): EventStore {
   if (store) return store;
-  const kind = (process.env.STORAGE ?? "cosmos").toLowerCase();
-  if (kind === "memory") {
+  if (useMemory()) {
     store = new MemoryEventStore();
   } else {
-    const endpoint = process.env.COSMOS_ENDPOINT;
-    const key = process.env.COSMOS_KEY;
-    if (!endpoint || !key) throw new Error("COSMOS_ENDPOINT and COSMOS_KEY must be set (or set STORAGE=memory)");
-    store = new CosmosEventStore({
-      endpoint,
-      key,
-      database: process.env.COSMOS_DATABASE ?? "massikassi",
-      container: process.env.COSMOS_CONTAINER ?? "events",
-      createIfMissing: process.env.COSMOS_CREATE_IF_MISSING === "true",
-    });
+    const { client, ...options } = cosmosSettings();
+    store = new CosmosEventStore(options, client);
   }
   return store;
 }
 
+/** Rate limit counters, kept next to the events. */
+export function getCounter(): Counter {
+  if (counter) return counter;
+  if (useMemory()) {
+    counter = new MemoryCounter();
+  } else {
+    const { client, database, createIfMissing } = cosmosSettings();
+    counter = new CosmosCounter(client, database, createIfMissing);
+  }
+  return counter;
+}
+
 export function setStore(next: EventStore | undefined) {
   store = next;
+}
+
+export function setCounter(next: Counter | undefined) {
+  counter = next;
 }

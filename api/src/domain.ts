@@ -88,7 +88,7 @@ export function renameEvent(event: MassikassiEvent, body: Body): MassikassiEvent
 }
 
 export function addParticipant(event: MassikassiEvent, body: Body): MassikassiEvent {
-  if (event.participants.length >= LIMITS.maxParticipants) throw bad("This event has too many people");
+  if (event.participants.length >= LIMITS.maxParticipants) throw bad(`An event can have at most ${LIMITS.maxParticipants} people`);
   const name = participantName(body, "name", event);
   return { ...event, participants: [...event.participants, { id: randomUUID(), name }] };
 }

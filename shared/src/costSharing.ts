@@ -14,6 +14,8 @@
  * Approved changes from the legacy behaviour:
  *  - 2026-12-08: the amount is converted to cents with Math.round instead of
  *    parseInt (truncation), so 19.99 is divided as 1999 cents, not 1998.
+ *  - 2026-12-09: per-person balances are rounded to whole cents with
+ *    Math.round instead of parseInt, so they always match the settlement.
  *
  * Behaviour pinned on purpose (see shared/test/costSharing.test.ts):
  *  - Leftover cents go to the first participants in list order.
@@ -136,7 +138,9 @@ export function resolve(payments: ReadonlyArray<ResolvablePayment>): Resolution 
       if (Object.prototype.hasOwnProperty.call(obj, prop)) {
         const value = obj[prop as keyof typeof obj];
         all.push([key, value]);
-        balance.push({ name: key, balance: parseInt(value as unknown as string) });
+        // Legacy: parseInt(value), which truncated e.g. -28.999999999999996 to -28.
+        // Rounding approved 2026-12-09; the settlement lines already used Math.round.
+        balance.push({ name: key, balance: Math.round(value) });
       }
     }
   }

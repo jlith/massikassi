@@ -11,6 +11,9 @@
     "COSMOS_CONTAINER": "events",
     "COSMOS_CREATE_IF_MISSING": "true",
 
-    "APP_BASE_URL": "http://localhost:5173"
+    "APP_BASE_URL": "http://localhost:5173",
+
+    "RATE_LIMIT_CREATE_PER_HOUR": "1000",
+    "RATE_LIMIT_CREATE_PER_DAY": "10000"
   }
 }

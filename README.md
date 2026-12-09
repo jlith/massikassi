@@ -84,6 +84,8 @@ The way payments are divided and debts are settled has been fine-tuned over time
 Approved changes from the legacy behaviour:
 
 - **2026-12-08:** amounts are rounded to whole cents instead of truncated. The old code split 19.99 as 19.98, because 19.99 × 100 is 1998.9999… in floating point.
+- **2026-12-09:** per-person balances are rounded to whole cents instead of truncated, so a balance always matches the "who pays whom" lines. The old code could show 0.29 as 0.28.
+- **2026-12-09:** shares can be set by hand per person (custom split).
 
 How it works:
 
@@ -103,6 +105,8 @@ legacy/   the original app, for reference only (it is not run)
 ### Data
 
 Each event is a single Cosmos DB document whose `id`, and partition key, is the event code. The document holds the event's people and payments. Each payment keeps the dues it was divided into when it was saved, like the original app did. Updates use the document's ETag, so two people saving at the same moment don't overwrite each other.
+
+Cosmos DB documents can be at most 2 MB. An event can have at most 50 people, and a change that would make the document bigger than 1.8 MB is refused with "This event is full". Each person in an expense takes about 86 bytes, so an event of 20 people who share every expense fits about 900 expenses.
 
 ### API
 
@@ -125,6 +129,18 @@ All routes are under `/api` and return the whole updated event as JSON.
 - There are no cookies or sessions, so there is no cookie secret.
 - In Azure, `web/staticwebapp.config.json` adds a strict Content Security Policy and `Referrer-Policy: no-referrer`, which keeps event links out of other sites' logs.
 - Anyone with an event's link can view and edit it. That is the product's access model.
+- Creating events and sending invite emails are limited per IP address (see below), so a script can't fill the database or use the app to send spam.
+
+### Rate limits
+
+Static Web Apps has no built-in rate limiting, so the API counts requests itself. Counters are kept in a second Cosmos container, `ratelimits`, so all Function instances share them. Each counter is one small document per IP address, action and time window, and Cosmos deletes it by TTL when the window ends. IP addresses are stored only as a keyed hash (`RATE_LIMIT_SALT`). An IPv6 address counts as its /64 network, which is what one household or phone usually gets.
+
+| Action | Default limit | When it's reached |
+| --- | --- | --- |
+| Create an event | 10 per hour and 30 per day per IP | `429 Too Many Requests` with `Retry-After` |
+| Send an invite email | 3 per day per IP, and 200 per day in total | The event is created, but the email is skipped |
+
+The client IP comes from the first address in `x-forwarded-for`, which Static Web Apps sets. Locally every request comes from the same "unknown" address, so `local.settings.example.json` raises the event limits.
 
 ### Number and date format
 
@@ -139,6 +155,9 @@ Amounts and dates are formatted with the browser's language (`navigator.language
 | `COSMOS_DATABASE`, `COSMOS_CONTAINER` | Defaults `massikassi` and `events` |
 | `COSMOS_CREATE_IF_MISSING` | `true` creates the database and container on first use (for local development) |
 | `APP_BASE_URL` | Base address used in links in emails |
+| `RATE_LIMIT_CREATE_PER_HOUR`, `RATE_LIMIT_CREATE_PER_DAY` | Event creation limits per IP (defaults 10 and 30) |
+| `RATE_LIMIT_EMAIL_PER_DAY`, `RATE_LIMIT_EMAIL_GLOBAL_PER_DAY` | Invite email limits per IP and in total (defaults 3 and 200) |
+| `RATE_LIMIT_SALT` | Secret used to hash IP addresses. Set a long random value in Azure |
 
 ## Dependencies
 
