@@ -140,7 +140,7 @@ Static Web Apps has no built-in rate limiting, so the API counts requests itself
 | Create an event | 10 per hour and 30 per day per IP | `429 Too Many Requests` with `Retry-After` |
 | Send an invite email | 3 per day per IP, and 200 per day in total | The event is created, but the email is skipped |
 
-Invite emails are sent from the Azure-managed domain (`DoNotReply@<id>.azurecomm.net`, shown as "Massikassi") until a custom domain such as massikassi.fi is set up. Azure allows a managed domain only 5 emails a minute and 10 an hour per subscription, and that can't be raised. Beyond it the event is still created, and the failed email is logged. A verified custom domain starts at 30 a minute and 100 an hour and can be raised.
+Invite emails are sent from the Azure-managed domain (`DoNotReply@<id>.azurecomm.net`, shown as "MASSIKASSI") until a custom domain such as massikassi.fi is set up. Azure allows a managed domain only 5 emails a minute and 10 an hour per subscription, and that can't be raised. Beyond it the event is still created, and the failed email is logged. A verified custom domain starts at 30 a minute and 100 an hour and can be raised.
 
 The client IP comes from the first address in `x-forwarded-for`, which Static Web Apps sets. Locally every request comes from the same "unknown" address, so `local.settings.example.json` raises the event limits.
 

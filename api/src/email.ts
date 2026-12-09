@@ -43,11 +43,11 @@ export async function sendEmail(message: EmailMessage, log: (msg: string) => voi
 export function inviteEmail(to: string, eventName: string, link: string): EmailMessage {
   return {
     to,
-    subject: `Your Massikassi event: ${eventName}`,
+    subject: `Your MASSIKASSI event: ${eventName}`,
     text:
-      `Hello!\n\nYou created the event "${eventName}" on Massikassi.\n\n` +
+      `Hello!\n\nYou created the event "${eventName}" on MASSIKASSI.\n\n` +
       `Open it, and share it with your group, with this link:\n${link}\n\n` +
-      `Anyone with the link can see and edit the event, so share it only with your group.\n\nCheers,\nMassikassi`,
+      `Anyone with the link can see and edit the event, so share it only with your group.\n\nCheers,\nMASSIKASSI`,
   };
 }
 
