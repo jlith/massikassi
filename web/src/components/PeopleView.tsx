@@ -61,7 +61,7 @@ function PersonRow({
       </span>
       {canRemove && (
         <button
-          className="icon-button danger"
+          className="icon-button large danger"
           aria-label={`Remove ${person.name}`}
           title="Remove from this event"
           onClick={async () => {

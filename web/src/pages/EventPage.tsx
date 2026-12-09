@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { MassikassiEvent, Participant, Payment } from "../../../shared/src/event";
 import { settle } from "../../../shared/src/event";
 import type { Transfer } from "../../../shared/src/costSharing";
@@ -56,6 +56,22 @@ export function EventPage({ code }: { code: string }) {
     setJustAdded(after.payments.find((p) => !known.has(p.id))?.id);
     setToast("Expense added");
     setTab("expenses"); // on phones, show the list with the new expense
+  }
+
+  /** Arrow keys, Home and End move between the tabs, as screen reader users expect. */
+  function moveTab(e: KeyboardEvent) {
+    const ids = TABS.map(([id]) => id);
+    const i = ids.indexOf(tab);
+    const next =
+      e.key === "ArrowRight" ? ids[(i + 1) % ids.length]
+      : e.key === "ArrowLeft" ? ids[(i + ids.length - 1) % ids.length]
+      : e.key === "Home" ? ids[0]
+      : e.key === "End" ? ids[ids.length - 1]
+      : undefined;
+    if (!next) return;
+    e.preventDefault();
+    setTab(next);
+    document.getElementById(`tab-${next}`)?.focus();
   }
 
   function showPeople() {
@@ -160,16 +176,31 @@ export function EventPage({ code }: { code: string }) {
     <div className="page event">
       <EventHeader event={event} mutate={mutate} onToast={setToast} />
 
-      <nav className="tabs" role="tablist">
+      <nav className="tabs" role="tablist" aria-label="Event" onKeyDown={moveTab}>
         {TABS.map(([id, label]) => (
-          <button key={id} role="tab" aria-selected={tab === id} className="tab" onClick={() => setTab(id)}>
+          <button
+            key={id}
+            id={`tab-${id}`}
+            role="tab"
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            className="tab"
+            onClick={() => setTab(id)}
+          >
             {label}
           </button>
         ))}
       </nav>
 
       <div className="event-grid">
-        <section className="panel expenses" data-active={tab === "expenses"} aria-label="Expenses">
+        <section
+          className="panel expenses"
+          data-active={tab === "expenses"}
+          id="panel-expenses"
+          role="tabpanel"
+          aria-labelledby="tab-expenses"
+        >
           <ExpenseList
             event={event}
             highlight={justAdded}
@@ -180,10 +211,10 @@ export function EventPage({ code }: { code: string }) {
           <ChangeLog event={event} />
         </section>
         <aside className="side">
-          <section className="panel" data-active={tab === "balances"} aria-label="Balances">
+          <section className="panel" data-active={tab === "balances"} id="panel-balances" role="tabpanel" aria-labelledby="tab-balances">
             <BalancesView event={event} resolution={resolution} onAddPeople={showPeople} onMarkPaid={markPaid} />
           </section>
-          <section className="panel" data-active={tab === "people"} aria-label="People">
+          <section className="panel" data-active={tab === "people"} id="panel-people" role="tabpanel" aria-labelledby="tab-people">
             <PeopleView event={event} resolution={resolution} mutate={mutate} onRemoved={onPersonRemoved} />
           </section>
         </aside>

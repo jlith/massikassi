@@ -85,7 +85,7 @@ export function SettleSheet({
       <form onSubmit={save} className="form" noValidate>
         <div className="sheet-head">
           <h2>{payment ? "Edit payment" : "Mark paid"}</h2>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}>
+          <button type="button" className="icon-button large" aria-label="Close" onClick={onClose}>
             ✕
           </button>
         </div>

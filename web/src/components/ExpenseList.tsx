@@ -63,6 +63,10 @@ export function ExpenseList({
         <h2>Expenses</h2>
         <MoneyTotals payments={event.payments} />
       </div>
+      {/* On desktop the add button sits here, above the list; phones use the floating one. */}
+      <button className="button primary desktop-add" onClick={onAdd}>
+        <span aria-hidden="true">＋</span> Add expense
+      </button>
       <ul className="list card">
         {paymentsNewestFirst(event.payments).map((payment) => (
           <li key={payment.id}>

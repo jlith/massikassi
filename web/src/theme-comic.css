@@ -141,6 +141,11 @@
   text-shadow: 3px 3px 0 #b9b6ae;
 }
 
+/* Long event names: shrink on narrow screens so a single long word fits next to the pencil */
+:root[data-theme="comic"] .event-title {
+  font-size: clamp(1.6rem, 9vw, 2.4rem);
+}
+
 :root[data-theme="comic"] .hero h1 {
   font-size: 2.6rem;
 }

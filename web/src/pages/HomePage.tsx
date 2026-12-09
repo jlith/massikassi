@@ -107,7 +107,7 @@ export function HomePage() {
                   <small className="muted">Opened {formatDate(r.visited)}</small>
                 </a>
                 <button
-                  className="icon-button"
+                  className="icon-button large"
                   aria-label={`Remove ${r.name} from this list`}
                   title="Remove from this list"
                   onClick={() => {

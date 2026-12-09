@@ -1057,3 +1057,47 @@ button.row:hover {
 .row.expense.settlement .num {
   color: var(--muted);
 }
+
+/* Bigger tap targets for close and remove buttons (the pencils keep their size) */
+.icon-button.large {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Text buttons in the "Shared by" heading */
+legend .link {
+  min-height: 44px;
+  padding: 0 0.5rem;
+}
+
+/* Event title: a long name wraps, the pencil stays next to it */
+.event-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.event-title .event-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.event-title .icon-button {
+  flex: none;
+}
+
+/* Desktop: "Add expense" sits above the list instead of floating */
+.desktop-add {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .desktop-add {
+    display: inline-flex;
+    margin: 0 0 0.75rem;
+  }
+
+  .fab {
+    display: none;
+  }
+}
