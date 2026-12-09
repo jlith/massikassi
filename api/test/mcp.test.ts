@@ -344,3 +344,22 @@ describe("MCP general address (one connector, many events)", () => {
     expect((await callTool("get_event", { event: other.id })).structuredContent.event).toBe("Sauna night");
   });
 });
+
+describe("links returned by the tools", () => {
+  it("point to the environment that served the request, not APP_BASE_URL", async () => {
+    const saved = process.env.APP_BASE_URL;
+    process.env.APP_BASE_URL = "https://production.example";
+    try {
+      const call = (headers: Record<string, string>) =>
+        post(event.id, { jsonrpc: "2.0", id: nextId++, method: "tools/call", params: { name: "get_event", arguments: {} } }, headers);
+      const preview = await call({ "x-forwarded-host": "app-14.westeurope.example", "x-forwarded-proto": "https" });
+      expect(preview.body.result.structuredContent.link).toBe(`https://app-14.westeurope.example/e/${event.id}`);
+      const original = await call({ "x-ms-original-url": `https://app-14.westeurope.example/api/mcp/${event.id}` });
+      expect(original.body.result.structuredContent.link).toBe(`https://app-14.westeurope.example/e/${event.id}`);
+      expect((await call({})).body.result.structuredContent.link).toBe(`https://production.example/e/${event.id}`);
+    } finally {
+      if (saved === undefined) delete process.env.APP_BASE_URL;
+      else process.env.APP_BASE_URL = saved;
+    }
+  });
+});

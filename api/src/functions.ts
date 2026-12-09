@@ -72,6 +72,26 @@ export interface Route {
 export const routes: Route[] = [];
 const route = (name: string, options: Omit<Route, "name">) => routes.push({ name, ...options });
 
+/**
+ * The address this request came to, so links the MCP tools return lead to
+ * the same environment (a PR preview, not production). Unlike invite emails,
+ * these links go back only to the caller, so the forwarded host can be trusted
+ * for them. Falls back to APP_BASE_URL.
+ */
+function servedFrom(request: HttpRequest): string {
+  const forwardedHost = request.headers.get("x-forwarded-host")?.split(",")[0].trim();
+  if (forwardedHost) return `${request.headers.get("x-forwarded-proto")?.split(",")[0].trim() ?? "https"}://${forwardedHost}`;
+  const original = request.headers.get("x-ms-original-url");
+  if (original) {
+    try {
+      return new URL(original).origin;
+    } catch {
+      // fall through
+    }
+  }
+  return baseUrl(request);
+}
+
 function baseUrl(request: HttpRequest): string {
   if (process.env.APP_BASE_URL) return process.env.APP_BASE_URL.replace(/\/$/, "");
   const forwardedHost = request.headers.get("x-forwarded-host");
@@ -187,7 +207,7 @@ function mcpHandler(general: boolean): HttpHandler {
           header: (name) => request.headers.get(name),
           body,
           code: general ? undefined : (request.params.code ?? ""),
-          appUrl: baseUrl(request),
+          appUrl: servedFrom(request),
         },
         getStore(),
       );
