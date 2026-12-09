@@ -106,6 +106,8 @@ legacy/   the original app, for reference only (it is not run)
 
 Each event is a single Cosmos DB document whose `id`, and partition key, is the event code. The document holds the event's people and payments. Each payment keeps the dues it was divided into when it was saved, like the original app did. Updates use the document's ETag, so two people saving at the same moment don't overwrite each other.
 
+Cosmos DB documents can be at most 2 MB. An event can have at most 50 people, and a change that would make the document bigger than 1.8 MB is refused with "This event is full". Each person in an expense takes about 86 bytes, so an event of 20 people who share every expense fits about 900 expenses.
+
 ### API
 
 All routes are under `/api` and return the whole updated event as JSON.

@@ -1,5 +1,5 @@
 import { CosmosClient, type Container } from "@azure/cosmos";
-import type { MassikassiEvent } from "../../shared/src/event";
+import { LIMITS, type MassikassiEvent } from "../../shared/src/event";
 import { HttpError } from "./domain";
 import { CosmosCounter, MemoryCounter, type Counter } from "./rateLimit";
 
@@ -11,12 +11,21 @@ export interface EventStore {
 }
 
 const notFound = () => new HttpError(404, "Event not found");
+
+/** Refuses a change that would make the event's document too big for Cosmos DB. */
+export function ensureFits(event: MassikassiEvent, maxBytes: number = LIMITS.maxEventBytes) {
+  if (Buffer.byteLength(JSON.stringify(event)) > maxBytes) {
+    throw new HttpError(409, "This event is full and can't take more expenses. Start a new event to keep going.");
+  }
+}
 const MAX_RETRIES = 10;
 const pause = (attempt: number) => new Promise((r) => setTimeout(r, Math.random() * 25 * (attempt + 1)));
 
 /** Keeps events in process memory. For tests and for trying the app without Docker. */
 export class MemoryEventStore implements EventStore {
   private events = new Map<string, MassikassiEvent>();
+
+  constructor(private maxBytes: number = LIMITS.maxEventBytes) {}
 
   async get(code: string) {
     const event = this.events.get(code);
@@ -33,6 +42,7 @@ export class MemoryEventStore implements EventStore {
     const current = await this.get(code);
     if (!current) throw notFound();
     const next = change(current);
+    ensureFits(next, this.maxBytes);
     this.events.set(code, structuredClone(next));
     return structuredClone(next);
   }
@@ -100,7 +110,9 @@ export class CosmosEventStore implements EventStore {
     for (let attempt = 0; ; attempt++) {
       const doc = await this.read(code);
       if (!doc) throw notFound();
-      const next: CosmosDoc = { ...change(strip(doc)), type: "event", schemaVersion: 1 };
+      const changed = change(strip(doc));
+      ensureFits(changed);
+      const next: CosmosDoc = { ...changed, type: "event", schemaVersion: 1 };
       try {
         const { resource } = await container
           .item(code, code)

@@ -183,6 +183,28 @@ describe("events API", () => {
     expect((await call("DELETE", `events/${event.id}/participants/${id("Liisa")}`)).status).toBe(409);
   });
 
+  it("caps an event at 50 people", async () => {
+    for (let i = 4; i <= 50; i++) {
+      expect((await call("POST", `events/${event.id}/participants`, { name: `P${i}` })).status).toBe(200);
+    }
+    const res = await call("POST", `events/${event.id}/participants`, { name: "One too many" });
+    expect(res.status).toBe(400);
+  });
+
+  it("says the event is full instead of failing when the document would be too big", async () => {
+    setStore(new MemoryEventStore(4000));
+    event = (await call("POST", "events", { name: "Small", creatorName: "A" })).body;
+    const body = { description: "x".repeat(100), amount: "10", payerIds: [event.participants[0].id], sharerIds: [event.participants[0].id] };
+    let res;
+    do res = await call("POST", `events/${event.id}/payments`, body);
+    while (res.status === 200);
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/event is full/);
+    // Deleting an expense still works, so the event isn't stuck.
+    const current = (await call("GET", `events/${event.id}`)).body;
+    expect((await call("DELETE", `events/${event.id}/payments/${current.payments[0].id}`)).status).toBe(200);
+  });
+
   it("renames the event and people", async () => {
     event = (await call("PATCH", `events/${event.id}`, { name: "Lapland" })).body;
     expect(event.name).toBe("Lapland");

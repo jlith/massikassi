@@ -48,8 +48,10 @@ export const LIMITS = {
   participantName: 20,
   description: 200,
   maxAmount: 99_999_999.99,
-  maxParticipants: 100,
+  maxParticipants: 50,
   maxPayments: 2000,
+  /** Cosmos DB documents can be at most 2 MB; stay safely under it. */
+  maxEventBytes: 1_800_000,
 } as const;
 
 /**
