@@ -447,14 +447,10 @@
   }
 }
 
-:root[data-theme="comic"] .sign-button.negative,
-
-/* Hover only where there is one: on touch screens :hover sticks after a tap */
-@media (hover: hover) {
-  :root[data-theme="comic"] .sign-button.negative:hover {
-    --stroke: var(--white);
-    --fill: linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat, var(--ink);
-  }
+/* Comes after the hover rule above, so a negative sign keeps its look under the pointer */
+:root[data-theme="comic"] .sign-button.negative {
+  --stroke: var(--white);
+  --fill: linear-gradient(var(--stroke), var(--stroke)) center / 18px 4px no-repeat, var(--ink);
 }
 
 :root[data-theme="comic"] .sign-button.negative::after {
