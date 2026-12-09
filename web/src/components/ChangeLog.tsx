@@ -1,6 +1,6 @@
+import { memo } from "react";
 import type { ChangeEntry, MassikassiEvent } from "../../../shared/src/event";
-import { formatMoney } from "../format";
-import { getLocale } from "../locale";
+import { formatLogTime, formatMoney } from "../format";
 
 const WHAT: Record<"description" | "amount" | "date" | "people", string> = {
   description: "name",
@@ -62,10 +62,9 @@ function describe(entry: ChangeEntry) {
 }
 
 /** The event's recent changes, newest first. There are no accounts, so it shows what and when, not who. */
-export function ChangeLog({ event }: { event: MassikassiEvent }) {
+export const ChangeLog = memo(function ChangeLog({ event }: { event: MassikassiEvent }) {
   const log = event.log ?? [];
   if (log.length === 0) return null;
-  const format = new Intl.DateTimeFormat(getLocale(), { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
   return (
     <details className="change-log">
       <summary>Recent changes</summary>
@@ -73,11 +72,11 @@ export function ChangeLog({ event }: { event: MassikassiEvent }) {
         {[...log].reverse().map((entry, i) => (
           <li key={i} className="row log-row">
             <span className="row-main">{describe(entry)}</span>
-            <small className="muted log-time">{format.format(new Date(entry.at))}</small>
+            <small className="muted log-time">{formatLogTime(entry.at)}</small>
           </li>
         ))}
       </ul>
       <p className="hint muted">Anyone with the link can make changes. The latest {log.length} are listed here.</p>
     </details>
   );
-}
+});

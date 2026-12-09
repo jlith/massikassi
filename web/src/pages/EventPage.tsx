@@ -74,11 +74,12 @@ export function EventPage({ code }: { code: string }) {
     document.getElementById(`tab-${next}`)?.focus();
   }
 
-  function showPeople() {
+  const showPeople = useCallback(() => {
     setTab("people");
     // On desktop every panel is visible already: go straight to the name field.
     requestAnimationFrame(() => document.getElementById("add-person")?.focus());
-  }
+  }, []);
+  const addExpense = useCallback(() => setEditing(null), []);
 
   const load = useCallback(async () => {
     try {
@@ -117,38 +118,49 @@ export function EventPage({ code }: { code: string }) {
   }, [load, setToast]);
 
   /** After a delete: a toast that can put the expense or person back as it was. */
-  function offerUndo(message: string, restore: () => Promise<MassikassiEvent>) {
-    setToastContent({
-      message,
-      action: {
-        label: "Undo",
-        run: async () => {
-          if (await mutate(restore)) setToast("Restored");
+  const offerUndo = useCallback(
+    (message: string, restore: () => Promise<MassikassiEvent>) =>
+      setToastContent({
+        message,
+        action: {
+          label: "Undo",
+          run: async () => {
+            if (await mutate(restore)) setToast("Restored");
+          },
         },
-      },
-    });
-  }
+      }),
+    [mutate, setToast],
+  );
 
-  const onPaymentDeleted = (payment: Payment) =>
-    offerUndo(
-      payment.settlement
-        ? `Deleted payment ${payment.description} ${formatMoney(payment.amount)}`
-        : `Deleted “${payment.description}” ${formatMoney(payment.amount)}`,
-      () => api.restorePayment(code, payment),
-    );
-  const onPersonRemoved = (person: Participant) =>
-    offerUndo(`Removed ${person.name}`, () => api.restoreParticipant(code, person));
+  const onPaymentDeleted = useCallback(
+    (payment: Payment) =>
+      offerUndo(
+        payment.settlement
+          ? `Deleted payment ${payment.description} ${formatMoney(payment.amount)}`
+          : `Deleted “${payment.description}” ${formatMoney(payment.amount)}`,
+        () => api.restorePayment(code, payment),
+      ),
+    [offerUndo, code],
+  );
+  const onPersonRemoved = useCallback(
+    (person: Participant) => offerUndo(`Removed ${person.name}`, () => api.restoreParticipant(code, person)),
+    [offerUndo, code],
+  );
 
-  function openPayment(payment: Payment) {
+  const openPayment = useCallback((payment: Payment) => {
     if (!payment.settlement) return setEditing(payment);
     const id = (payer: boolean) => payment.dues.find((d) => d.payer === payer)?.participantId ?? "";
     setSettling({ payment, fromId: id(true), toId: id(false), cents: Math.round(payment.amount * 100) });
-  }
+  }, []);
 
-  function markPaid(transfer: Transfer) {
-    const id = (name: string) => event?.participants.find((p) => p.name === name)?.id ?? "";
-    setSettling({ fromId: id(transfer.from), toId: id(transfer.to), cents: transfer.amount });
-  }
+  const participants = event?.participants;
+  const markPaid = useCallback(
+    (transfer: Transfer) => {
+      const id = (name: string) => participants?.find((p) => p.name === name)?.id ?? "";
+      setSettling({ fromId: id(transfer.from), toId: id(transfer.to), cents: transfer.amount });
+    },
+    [participants],
+  );
 
   const resolution = useMemo(() => (event ? settle(event) : undefined), [event]);
 
@@ -205,7 +217,7 @@ export function EventPage({ code }: { code: string }) {
             event={event}
             highlight={justAdded}
             onOpen={openPayment}
-            onAdd={() => setEditing(null)}
+            onAdd={addExpense}
             onAddPeople={showPeople}
           />
           <ChangeLog event={event} />
@@ -220,7 +232,7 @@ export function EventPage({ code }: { code: string }) {
         </aside>
       </div>
 
-      <button className="fab button primary" onClick={() => setEditing(null)}>
+      <button className="fab button primary" onClick={addExpense}>
         <span aria-hidden="true">＋</span> Add expense
       </button>
 

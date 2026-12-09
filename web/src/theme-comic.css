@@ -109,6 +109,15 @@
   filter: url(#rough);
 }
 
+/*
+ * Lists can be thousands of pixels tall, and an SVG filter is redrawn in full on every repaint
+ * (Safari does it on the CPU), which made scrolling and tapping slow. Lists keep the wobbly
+ * corners but skip the filter; smaller cards and controls keep the rough edge.
+ */
+:root[data-theme="comic"] .list.card::before {
+  filter: none;
+}
+
 /* Halftone drop shadow, offset like a printed panel */
 :root[data-theme="comic"] :is(.card, .button.primary)::after {
   content: "";
