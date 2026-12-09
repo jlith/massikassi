@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { LIMITS } from "../../../shared/src/event";
 import { api } from "../api";
+import { LocalePicker } from "../components/LocalePicker";
 import { Logo } from "../components/Logo";
 import { formatDate } from "../format";
 import { forgetEvent, getRecent, rememberEvent } from "../recent";
@@ -31,7 +32,10 @@ export function HomePage() {
   return (
     <div className="page home">
       <header className="hero">
-        <Logo />
+        <div className="topbar">
+          <Logo />
+          <LocalePicker />
+        </div>
         <h1>Share costs with your group</h1>
         <p className="lead">
           Trips, cabins, flatmates, parties. Write down who paid what and Massikassi tells everyone who owes whom. No

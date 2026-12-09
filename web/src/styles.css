@@ -104,7 +104,7 @@ a {
 .page {
   max-width: 1080px;
   margin: 0 auto;
-  padding: 1rem 1rem 2rem;
+  padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom));
 }
 
 .page.center {
@@ -717,37 +717,61 @@ button.row:hover {
   margin-left: 0.75rem;
 }
 
-.footer {
-  max-width: 1080px;
-  margin: 0 auto;
-  padding: 1rem 1rem calc(6rem + env(safe-area-inset-bottom));
-  border-top: 1px solid var(--line);
-}
 
-.locale-picker {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.75rem;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
 
-.locale-picker > span {
-  margin: 0;
-  font-weight: 500;
-}
 
-.locale-picker select {
-  font: inherit;
-  color: var(--text);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 0.45rem 0.6rem;
-  max-width: 100%;
-}
 
 .icon-button.danger:hover {
   color: var(--danger);
+}
+
+.topbar-actions {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.locale-picker {
+  position: relative;
+}
+
+.locale-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.4rem);
+  z-index: 10;
+  min-width: 15rem;
+  padding: 0.35rem;
+  display: flex;
+  flex-direction: column;
+}
+
+.locale-option {
+  font: inherit;
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  min-height: 44px;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.locale-option:hover,
+.locale-option[aria-selected="true"] {
+  background: var(--brand-soft);
+}
+
+.locale-menu .hint {
+  margin: 0.25rem 0.75rem 0.5rem;
+}
+
+.locale-option strong,
+.locale-option span {
+  white-space: nowrap;
 }

@@ -128,7 +128,7 @@ All routes are under `/api` and return the whole updated event as JSON.
 
 ### Number and date format
 
-Amounts and dates are formatted with the browser's language (`navigator.language`). At the bottom of every page, people can pick another of their browser's languages (`navigator.languages`). The choice is kept for a year in a `massikassi_locale` cookie, which holds nothing but the language tag. Amounts can always be typed with a comma or a period.
+Amounts and dates are formatted with the browser's language (`navigator.language`). The button next to "Share link" shows the current format (for example `fi` or `en-gb`; a tag whose region is the language's default, like `fi-FI`, is shortened to `fi`). It lists the browser's other languages (`navigator.languages`) to switch to. The choice is kept for a year in a `massikassi_locale` cookie, which holds nothing but the language tag. Amounts can always be typed with a comma or a period.
 
 ### Settings (`api/local.settings.json`)
 

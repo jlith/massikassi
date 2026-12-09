@@ -3,6 +3,7 @@ import { LIMITS, type MassikassiEvent } from "../../../shared/src/event";
 import { api } from "../api";
 import { formatDate } from "../format";
 import type { Mutate } from "../pages/EventPage";
+import { LocalePicker } from "./LocalePicker";
 import { Logo } from "./Logo";
 
 export function EventHeader({
@@ -44,9 +45,12 @@ export function EventHeader({
     <header className="event-header">
       <div className="topbar">
         <Logo small />
-        <button className="button small" onClick={share}>
-          Share link
-        </button>
+        <div className="topbar-actions">
+          <LocalePicker />
+          <button className="button small" onClick={share}>
+            Share link
+          </button>
+        </div>
       </div>
       {renaming ? (
         <form className="rename" onSubmit={rename}>

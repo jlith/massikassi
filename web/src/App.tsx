@@ -1,4 +1,3 @@
-import { LocalePicker } from "./components/LocalePicker";
 import { useLocale } from "./locale";
 import { EventPage } from "./pages/EventPage";
 import { HomePage } from "./pages/HomePage";
@@ -11,10 +10,5 @@ export function App() {
   useLocale();
   const match = path.match(/^\/e\/([A-Za-z0-9_-]+)\/?$/);
   const page = path === "/" ? <HomePage /> : match ? <EventPage key={match[1]} code={match[1]} /> : <NotFound />;
-  return (
-    <>
-      {page}
-      <LocalePicker />
-    </>
-  );
+  return page;
 }
