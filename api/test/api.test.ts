@@ -138,10 +138,29 @@ describe("events API", () => {
     expect((await pay({ ...base, shares: { nope: "100" } })).status).toBe(400);
   });
 
+  it("takes negative amounts, like a loan from the group", async () => {
+    const pay = (body: object) => call("POST", `events/${event.id}/payments`, body);
+    const base = { description: "Loan", payerIds: [id("Liisa")] };
+    let res = await pay({ ...base, amount: "\u221210", sharerIds: [id("Liisa"), id("Matti"), id("Pekka")] });
+    expect(res.status).toBe(200);
+    expect(res.body.payments.at(-1).amount).toBe(-10);
+    expect(res.body.payments.at(-1).dues.map((d: { amount: number }) => d.amount)).toEqual([3.34, 3.33, 3.33, -10]);
+
+    res = await pay({ ...base, amount: "-10", shares: { [id("Matti")]: "-7,5", [id("Pekka")]: "-2.5" } });
+    expect(res.status).toBe(200);
+    expect(res.body.payments.at(-1).dues.map((d: { amount: number }) => d.amount)).toEqual([7.5, 2.5, -10]);
+
+    // Shares must go the same way as the amount.
+    expect((await pay({ ...base, amount: "-10", shares: { [id("Matti")]: "10" } })).status).toBe(400);
+    expect((await pay({ ...base, amount: "-10", shares: { [id("Matti")]: "-15", [id("Pekka")]: "5" } })).status).toBe(400);
+  });
+
   it("validates input", async () => {
     const pay = (body: object) => call("POST", `events/${event.id}/payments`, body);
     const ok = { description: "x", amount: "10", payerIds: [id("Liisa")], sharerIds: [id("Matti")] };
-    expect((await pay({ ...ok, amount: "-1" })).status).toBe(400);
+    expect((await pay({ ...ok, amount: "-0" })).status).toBe(400);
+    expect((await pay({ ...ok, amount: "--1" })).status).toBe(400);
+    expect((await pay({ ...ok, amount: "-100000000" })).status).toBe(400);
     expect((await pay({ ...ok, amount: "1.234" })).status).toBe(400);
     expect((await pay({ ...ok, amount: "abc" })).status).toBe(400);
     expect((await pay({ ...ok, payerIds: [] })).status).toBe(400);

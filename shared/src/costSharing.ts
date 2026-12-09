@@ -64,6 +64,11 @@ export interface Resolution {
 }
 
 function divideFairly(dues: DueInput[], amount: number): Due[] {
+  // Approved 2026-12-09: a negative amount is split like its positive
+  // counterpart, then every share changes sign (-10 / 3 = -3.34, -3.33, -3.33).
+  if (amount < 0) {
+    return divideFairly(dues, -amount).map((due) => ({ ...due, amount: -due.amount }));
+  }
   const times = dues.length;
   let dividedAmount = amount / times;
   let leftover = amount % times;

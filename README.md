@@ -86,11 +86,13 @@ Approved changes from the legacy behaviour:
 - **2026-12-08:** amounts are rounded to whole cents instead of truncated. The old code split 19.99 as 19.98, because 19.99 × 100 is 1998.9999… in floating point.
 - **2026-12-09:** per-person balances are rounded to whole cents instead of truncated, so a balance always matches the "who pays whom" lines. The old code could show 0.29 as 0.28.
 - **2026-12-09:** shares can be set by hand per person (custom split).
+- **2026-12-09:** amounts can be negative, for money received such as a refund or a loan from the group. A negative amount is divided like the same positive amount with every sign flipped, so −10 between three is 3.34 + 3.33 + 3.33. The old division, never used with negative amounts, would have given 3.34 to everyone. Positive amounts are divided exactly as before.
 
 How it works:
 
 1. **Dividing a payment.** The amount is rounded to whole cents and divided evenly between the payers (each gets a positive due) and between the people sharing it (each gets a negative due). Leftover cents go one at a time to the first people in the event's participant order.
    If the user adjusts the shares by hand, those exact amounts are stored instead. They must add up to the amount, and payers still split what they paid as above.
+   A negative amount (a refund, or a loan from the group) works the same way with the signs reversed: whoever received it gets a negative due and the people sharing it get positive dues. Custom shares of a negative amount must all be negative or zero. In the form, the +/− button in front of the amount switches its sign, because phone number pads have no minus key. Shares are typed without a sign.
 2. **Settling up.** All dues are added up per person. Then the person who owes the most pays the person who is owed the most, and so on, until everyone is even.
 
 ## How it's built

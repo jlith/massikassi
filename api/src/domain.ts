@@ -39,11 +39,11 @@ function participantName(body: Body, field: string, event?: MassikassiEvent, exc
   return name;
 }
 
-/** Parses an amount like 12, "12.5" or "12,50". At most two decimals. */
+/** Parses an amount like 12, "12.5", "12,50" or "-12". At most two decimals, not zero. */
 export function parseAmount(value: unknown): number {
-  const amount = parseAmountInput(value);
-  if (amount === undefined) throw bad("Amount must be a number above zero with at most two decimals");
-  if (amount > LIMITS.maxAmount) throw bad("Amount is too large");
+  const amount = parseAmountInput(value, false, true);
+  if (amount === undefined) throw bad("Amount must be a number other than zero with at most two decimals");
+  if (Math.abs(amount) > LIMITS.maxAmount) throw bad("Amount is too large");
   return amount;
 }
 
@@ -122,6 +122,8 @@ function paymentFields(event: MassikassiEvent, body: Body) {
   const shares = customShares(event, body.shares);
   const allocated = [...shares.values()].reduce((a, b) => a + b, 0);
   if (allocated === 0) throw bad(`Pick at least one person for "Shared by"`);
+  // Shares go the same way as the amount: all positive, or all negative for a negative amount.
+  if ([...shares.values()].some((cents) => cents * amount < 0)) throw bad("Each share must have the same sign as the amount");
   if (allocated !== toCents(amount)) throw bad("The shares must add up to the amount");
   return { description, amount, split: "custom" as const, dues: divideCustom(event.participants, amount, payerIds, shares) };
 }
@@ -133,7 +135,7 @@ function customShares(event: MassikassiEvent, value: unknown): Map<string, numbe
   const shares = new Map<string, number>();
   for (const [id, raw] of Object.entries(value)) {
     if (!known.has(id)) throw bad(`Unknown person in "Shared by"`);
-    const share = parseAmountInput(raw, true);
+    const share = parseAmountInput(raw, true, true);
     if (share === undefined) throw bad("Each share must be a number with at most two decimals");
     shares.set(id, toCents(share));
   }

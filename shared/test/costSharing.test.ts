@@ -105,6 +105,47 @@ describe("dividePayment", () => {
   });
 });
 
+describe("dividePayment with negative amounts (approved 2026-12-09)", () => {
+  // Legacy never had negative amounts: its division gave -10 / 3 as 3.34 each
+  // (10.02 in total). Negative amounts now mirror the positive split.
+  it("-10 between three people is 3.34 + 3.33 + 3.33 back", () => {
+    const dues = dividePayment({ amount: "-10", dues: [payer("A"), sharer("A"), sharer("B"), sharer("C")] });
+    expect(amounts(dues)).toEqual([
+      ["A", "shares", 3.34],
+      ["B", "shares", 3.33],
+      ["C", "shares", 3.33],
+      ["A", "paid", -10],
+    ]);
+  });
+
+  it("mirrors the positive split for every amount", () => {
+    const dues = [payer("A"), payer("B"), sharer("A"), sharer("B"), sharer("C")];
+    for (const cents of [1, 2, 5, 99, 100, 1999, 12345]) {
+      const plus = dividePayment({ amount: cents / 100, dues });
+      const minus = dividePayment({ amount: -cents / 100, dues });
+      expect(minus.map((d) => d.amount)).toEqual(plus.map((d) => -d.amount));
+    }
+  });
+
+  it("a loan from the group: the borrower owes the others their part", () => {
+    const result = resolve(event(["-30", ["A"], ["A", "B", "C"]]));
+    expect(result.balance).toEqual([
+      { name: "A", balance: -2000 },
+      { name: "B", balance: 1000 },
+      { name: "C", balance: 1000 },
+    ]);
+    expect(result.resolved).toEqual(["A owes 10 to B", "A owes 10 to C"]);
+  });
+
+  it("settles every cent of an uneven negative amount", () => {
+    const result = resolve(event(["-10", ["A"], ["A", "B", "C"]]));
+    expect(result.transfers).toEqual([
+      { from: "A", to: "B", amount: 333 },
+      { from: "A", to: "C", amount: 333 },
+    ]);
+  });
+});
+
 describe("resolve", () => {
   it("settles a simple three-way split", () => {
     const result = resolve(event(["100", ["A"], ["A", "B", "C"]]));
