@@ -4,6 +4,7 @@ import * as domain from "./domain";
 import { EVENT_CODE_PATTERN, HttpError } from "./domain";
 import { EMAIL_PATTERN, inviteEmail, sendEmail } from "./email";
 import { clientNetwork, consume, limits, RateLimitError } from "./rateLimit";
+import { handleMcp } from "./mcp";
 import { getCounter, getStore } from "./store";
 
 const MAX_BODY_BYTES = 20_000;
@@ -168,4 +169,38 @@ route("restore", {
   handler: mutate((event, _req, body) =>
     body.participant !== undefined ? domain.restoreParticipant(event, body) : domain.restorePayment(event, body),
   ),
+});
+
+/**
+ * MCP endpoint for AI tools: one event per URL, the event code being the key
+ * just like in the event link. See mcp.ts.
+ */
+route("mcp", {
+  route: "mcp/{code}",
+  methods: ["POST", "GET", "DELETE"],
+  authLevel: "anonymous",
+  handler: async (request, context) => {
+    try {
+      const body = request.method === "POST" ? await request.text() : "";
+      if (body.length > MAX_BODY_BYTES) return json(413, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Request is too large" } });
+      const res = await handleMcp(
+        {
+          method: request.method,
+          header: (name) => request.headers.get(name),
+          body,
+          code: request.params.code ?? "",
+          appUrl: baseUrl(request),
+        },
+        getStore(),
+      );
+      return {
+        status: res.status,
+        ...(res.body === undefined ? {} : { jsonBody: res.body }),
+        headers: { "Cache-Control": "no-store", ...res.headers },
+      };
+    } catch (e) {
+      context.error(e);
+      return json(500, { jsonrpc: "2.0", id: null, error: { code: -32603, message: "Something went wrong. Please try again." } });
+    }
+  },
 });

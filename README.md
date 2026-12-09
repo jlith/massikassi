@@ -123,6 +123,28 @@ All routes are under `/api` and return the whole updated event as JSON.
 | PATCH / DELETE | `/events/{code}/participants/{id}` | Rename a person, or remove one who isn't in any payment as payer or sharer (an event keeps at least one person) |
 | POST | `/events/{code}/payments` | Add a payment `{ description, amount, payerIds, sharerIds, created? }`, or with `shares: { participantId: amount }` instead of `sharerIds` for a custom split |
 | PUT / DELETE | `/events/{code}/payments/{id}` | Edit or delete a payment |
+| POST | `/mcp/{code}` | MCP endpoint for AI tools (see below) |
+
+### AI tools (MCP)
+
+Each event has an MCP address, `https://<app>/api/mcp/{code}`, shown by the robot button next to "Share link". Added to an AI assistant as a custom connector (in Claude: Settings → Connectors → Add custom connector), it lets the assistant read the event and add expenses, people and payments, for example from a photo of a receipt after asking who had what. The event code is the key, exactly as in the event link, so one address reaches one event.
+
+| Tool | Does |
+| --- | --- |
+| `get_event` | People, balances (everyone, also those at 0), settle-up payments, totals and the newest 200 expenses |
+| `add_expense` | `description`, `amount`, `paid_by` (names), and either `shared_by` (names, equal split) or `shares` (`{ name: amount }`, custom split), optional `date` (YYYY-MM-DD) |
+| `add_person` | `name` |
+| `mark_paid` | `from`, `to`, optional `amount` (defaults to the settle-up amount) and `date`. The same payment as the app's "Mark paid" |
+
+- People are named, not referred to by id. A name matches exactly, or ignoring case and extra spaces when that is unambiguous.
+- The tools call the same domain functions as the web app's API, so all division and settling is done by the existing algorithms, and the same checks apply: name and size limits, 50 people, "event is full", the change history and ETag retries. A failed check goes back to the assistant as a tool error it can read and fix.
+- A bare date is stored at 12:00 UTC (plus the current minutes and seconds, to keep the order expenses were added in), which shows as that date in every time zone from UTC−11 to UTC+11.
+- Custom shares of a negative amount (money received) can be given without a sign, as in the app.
+- Transport: Streamable HTTP, answering every POST with a single JSON response, without sessions or server-sent events. That is what Static Web Apps managed functions can serve, and all four tools need. GET and DELETE answer 405.
+- Protocol versions: the stateless 2026-07-28 revision (no handshake, version and `Mcp-Method`/`Mcp-Name` headers on every request, `server/discover`) and the `initialize`-based 2025-03-26, 2025-06-18 and 2025-11-25 revisions, on the same address.
+- A request with an `Origin` header from another site is refused (403), as the spec requires. AI services call from their servers, without one.
+- `/.well-known/*` is kept out of the web app's fallback, so OAuth discovery by MCP clients gets a 404 instead of the app's HTML.
+- There is no extra rate limit for MCP: requests from hosted AI tools come from a few shared addresses, so a per-IP limit would block everyone using the same assistant.
 
 ### Security choices
 
@@ -202,3 +224,5 @@ There is no router, UI kit or state library. The app has two pages, and plain Re
 | `typescript`, `@types/node` | Type checking for `shared/` and the tests. |
 
 Azure Functions Core Tools and Docker are installed on the machine, not through npm.
+
+The MCP endpoint (`api/src/mcp.ts`) is written by hand rather than with `@modelcontextprotocol/sdk`. The protocol part is five JSON-RPC methods, and the SDK would bring a dozen packages with it. The SDK's client was used once, outside the project, to check the handshake.
