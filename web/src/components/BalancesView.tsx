@@ -29,7 +29,7 @@ export function BalancesView({
   const transfers = focus ? allTransfers.filter((t) => t.from === focus.name || t.to === focus.name) : allTransfers;
   const byName = new Map(resolution.balance.map((b) => [b.name, b.balance]));
   const people = sortByName(event.participants);
-  const rows = people.map((p) => ({ name: p.name, cents: byName.get(p.name) ?? 0 }));
+  const rows = people.map((p) => ({ id: p.id, name: p.name, cents: byName.get(p.name) ?? 0 }));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.cents)));
   const focusCents = focus ? (byName.get(focus.name) ?? 0) : 0;
 
@@ -37,7 +37,9 @@ export function BalancesView({
     return (
       <div className="empty card">
         <p className="empty-title">Who's in?</p>
-        <p className="muted">Add the people in your group first. Then add expenses, and this page shows who owes whom.</p>
+        <p className="muted">
+          Add the people in your group first. Then add expenses, and this page shows who owes whom.
+        </p>
         <button className="button primary" onClick={onAddPeople}>
           Add people
         </button>
@@ -69,7 +71,8 @@ export function BalancesView({
         <p className="card focus-summary" role="status">
           {focusCents < 0 ? (
             <>
-              <strong>{focus.name}</strong> owes <strong className="num minus">{formatCents(-focusCents)}</strong> in total.
+              <strong>{focus.name}</strong> owes <strong className="num minus">{formatCents(-focusCents)}</strong> in
+              total.
             </>
           ) : focusCents > 0 ? (
             <>
@@ -86,7 +89,9 @@ export function BalancesView({
       {transfers.length === 0 ? (
         !focus && (
           <p className="card settled">
-            {event.payments.length ? "All settled. Nobody owes anything." : "Nothing to settle yet. Add the first expense."}
+            {event.payments.length
+              ? "All settled. Nobody owes anything."
+              : "Nothing to settle yet. Add the first expense."}
           </p>
         )
       ) : (
@@ -117,18 +122,26 @@ export function BalancesView({
       </div>
       <ul className="list card balances">
         {rows.map((r) => (
-          <li key={r.name} className={r.name === focus?.name ? "row balance-row focused" : "row balance-row"}>
-            <span className="row-main">{r.name}</span>
-            <span className="bar" aria-hidden="true">
-              <span
-                className={r.cents >= 0 ? "bar-fill plus" : "bar-fill minus"}
-                style={{ width: `${(Math.abs(r.cents) / max) * 100}%` }}
-              />
-            </span>
-            <strong className={`num ${r.cents > 0 ? "plus" : r.cents < 0 ? "minus" : ""}`}>
-              {r.cents > 0 ? "+" : ""}
-              {formatCents(r.cents)}
-            </strong>
+          <li key={r.name}>
+            <button
+              type="button"
+              className={r.id === focus?.id ? "row balance-row focused" : "row balance-row"}
+              aria-pressed={r.id === focus?.id}
+              // Tap a name to see only their lines; tap it again to see everyone.
+              onClick={() => setFocusId(r.id === focus?.id ? "" : r.id)}
+            >
+              <span className="row-main">{r.name}</span>
+              <span className="bar" aria-hidden="true">
+                <span
+                  className={r.cents >= 0 ? "bar-fill plus" : "bar-fill minus"}
+                  style={{ width: `${(Math.abs(r.cents) / max) * 100}%` }}
+                />
+              </span>
+              <strong className={`num ${r.cents > 0 ? "plus" : r.cents < 0 ? "minus" : ""}`}>
+                {r.cents > 0 ? "+" : ""}
+                {formatCents(r.cents)}
+              </strong>
+            </button>
           </li>
         ))}
       </ul>
