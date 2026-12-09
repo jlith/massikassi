@@ -127,7 +127,7 @@
 
 /* ---------- Type ---------- */
 
-:root[data-theme="comic"] :is(h1, .logo, .button, .tab, label > span, legend, .empty-title) {
+:root[data-theme="comic"] :is(h1, .button, .tab, label > span, legend, .empty-title) {
   font-family: var(--display);
   font-weight: 400;
   letter-spacing: 0.05em;
@@ -153,24 +153,6 @@
 
 :root[data-theme="comic"] :is(strong, b) {
   font-weight: 400;
-}
-
-:root[data-theme="comic"] .logo {
-  font-size: 1.5rem;
-  text-transform: uppercase;
-}
-
-:root[data-theme="comic"] .logo img {
-  filter: grayscale(1) contrast(1.4);
-}
-
-/* The blocky wordmark gets the same shaky ink edge as the panels */
-:root[data-theme="comic"] .wordmark {
-  filter: url(#rough);
-}
-
-:root[data-theme="comic"] .logo.small {
-  font-size: 1.3rem;
 }
 
 :root[data-theme="comic"] .topbar-actions .button.small {

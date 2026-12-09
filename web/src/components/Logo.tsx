@@ -19,7 +19,6 @@ export function Logo({ small }: { small?: boolean }) {
         navigate("/");
       }}
     >
-      <img className="logo-icon" src="/favicon.svg" alt="" width={small ? 24 : 34} height={small ? 24 : 34} />
       <svg className="wordmark" viewBox="0 0 75 11" height={height} width={(height * 75) / 11} aria-hidden="true" shapeRendering="crispEdges">
         <path fill="currentColor" d={WORDMARK} />
       </svg>
