@@ -1,11 +1,14 @@
 import type { Resolution } from "../../../shared/src/costSharing";
 import type { MassikassiEvent } from "../../../shared/src/event";
-import { formatCents, formatMoney } from "../format";
+import { formatCents, formatMoney, compareNames, sortByName } from "../format";
 
 export function BalancesView({ event, resolution }: { event: MassikassiEvent; resolution: Resolution }) {
-  const { transfers, balance, total } = resolution;
+  const { balance, total } = resolution;
+  // Display order only: who pays whom, alphabetically by payer, then payee.
+  const compare = compareNames();
+  const transfers = [...resolution.transfers].sort((a, b) => compare(a.from, b.from) || compare(a.to, b.to));
   const byName = new Map(balance.map((b) => [b.name, b.balance]));
-  const rows = event.participants.map((p) => ({ name: p.name, cents: byName.get(p.name) ?? 0 }));
+  const rows = sortByName(event.participants).map((p) => ({ name: p.name, cents: byName.get(p.name) ?? 0 }));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.cents)));
 
   return (

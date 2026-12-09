@@ -57,3 +57,19 @@ export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
   return (parts.length > 1 ? parts[0][0] + parts[1][0] : name.slice(0, 2)).toUpperCase();
 }
+
+/** People in alphabetical order for the current locale (Ä and Ö after Z in Finnish). For display only. */
+export function sortByName<T extends { name: string }>(people: ReadonlyArray<T>): T[] {
+  const compare = compareNames();
+  return [...people].sort((a, b) => compare(a.name, b.name));
+}
+
+/** Locale-aware name comparison, e.g. for sorting the settle-up lines. */
+export function compareNames(): (a: string, b: string) => number {
+  const locale = getLocale();
+  if (collator?.locale !== locale) {
+    collator = { locale, compare: new Intl.Collator(locale, { sensitivity: "base", numeric: true }).compare };
+  }
+  return collator.compare;
+}
+let collator: { locale: string; compare: (a: string, b: string) => number } | undefined;
