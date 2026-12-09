@@ -6,6 +6,8 @@
  */
 import { beforeAll, describe, expect, it } from "vitest";
 import { addParticipant, createEvent } from "../src/domain";
+import { CosmosClient } from "@azure/cosmos";
+import { CosmosCounter } from "../src/rateLimit";
 import { CosmosEventStore } from "../src/store";
 
 const endpoint = process.env.COSMOS_ENDPOINT;
@@ -39,5 +41,16 @@ describe.skipIf(!endpoint)("CosmosEventStore", () => {
     await Promise.all(names.map((name) => store.update(created.id, (e) => addParticipant(e, { name }))));
     const final = await store.get(created.id);
     expect(final!.participants.map((p) => p.name).sort()).toEqual(["A", ...names].sort());
+  });
+
+  it("counts rate limit hits atomically across parallel requests", async () => {
+    const counter = new CosmosCounter(
+      new CosmosClient({ endpoint: endpoint!, key: process.env.COSMOS_KEY ?? EMULATOR_KEY }),
+      "massikassi-test",
+      true,
+    );
+    const key = `test:${Date.now()}:${Math.random()}`;
+    const counts = await Promise.all(Array.from({ length: 10 }, () => counter.hit(key, 3600)));
+    expect([...counts].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   });
 });

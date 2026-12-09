@@ -136,6 +136,17 @@ describe("resolve", () => {
     ]);
   });
 
+  // Approved change 2026-12-09: legacy truncated balances with parseInt, so
+  // 100 * -0.29 = -28.999999999999996 showed as -28 cents.
+  it("rounds balances to whole cents", () => {
+    const result = resolve(event(["0.58", ["A"], ["A", "B"]]));
+    expect(result.balance).toEqual([
+      { name: "A", balance: 29 },
+      { name: "B", balance: -29 },
+    ]);
+    expect(result.resolved).toEqual(["B owes 0.29 to A"]);
+  });
+
   it("no payments means nothing to settle", () => {
     expect(resolve([])).toEqual({ balance: [], resolved: [], transfers: [], total: 0 });
   });

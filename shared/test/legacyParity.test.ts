@@ -70,6 +70,15 @@ function legacyAmount<T extends { amount: string }>(payload: T): T {
   return { ...payload, amount: String((Math.round(Number(payload.amount) * 100) + 0.5) / 100) };
 }
 
+/** The legacy per-person sums (same float arithmetic and order), rounded to cents. */
+function roundedBalances(payments: Array<{ sharers: Array<{ name: string; amount: number | string }> }>) {
+  const sums: Record<string, number> = {};
+  for (const due of payments.flatMap((p) => p.sharers)) {
+    sums[due.name] = 100 * (due.amount as number) + (sums[due.name] ?? 0);
+  }
+  return Object.entries(sums).map(([name, value]) => ({ name, balance: Math.round(value) }));
+}
+
 describe("legacy parity", () => {
   it("dividePayment matches the legacy implementation", () => {
     const rnd = mulberry32(1);
@@ -103,8 +112,13 @@ describe("legacy parity", () => {
         const legacy = outcome(() => legacyUtils.resolve(structuredClone(input)));
         const ported = outcome(() => resolve(structuredClone(input)));
         if (legacy.ok && ported.ok) {
-          const { transfers, ...rest } = ported.value;
-          expect(rest).toStrictEqual(legacy.value);
+          const { transfers, balance, ...rest } = ported.value;
+          const { balance: legacyBalance, ...legacyRest } = legacy.value;
+          expect(rest).toStrictEqual(legacyRest);
+          // Approved change 2026-12-09: balances are rounded, not truncated.
+          // Same people in the same order; each value is the rounded sum.
+          expect(balance.map((b) => b.name)).toStrictEqual(legacyBalance.map((b: { name: string }) => b.name));
+          expect(balance).toStrictEqual(roundedBalances(input));
           expect(transfers.map((t) => `${t.from} owes ${t.amount / 100} to ${t.to}`)).toStrictEqual(rest.resolved);
         } else {
           expect(ported).toStrictEqual(legacy);
