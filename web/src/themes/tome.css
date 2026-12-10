@@ -392,3 +392,9 @@
   background: var(--gold);
   color: var(--ink);
 }
+
+/* While the title is being edited, the moon, bat and spider step aside so they don't cover Save and Cancel */
+:root[data-theme="tome"] .event-header:has(.rename)::before,
+:root[data-theme="tome"] .event-header:has(.rename)::after {
+  display: none;
+}

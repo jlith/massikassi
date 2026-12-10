@@ -319,3 +319,9 @@
 :root[data-theme="rogue"] .link {
   color: var(--cyan);
 }
+
+/* Monospace text is wide: keep the title field's padding small so a typical name fits without scrolling */
+:root[data-theme="rogue"] .rename input {
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+}
