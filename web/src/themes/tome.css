@@ -398,3 +398,27 @@
 :root[data-theme="tome"] .event-header:has(.rename)::after {
   display: none;
 }
+/* And in browsers that apply :has late, the title row and its form still draw above the decorations */
+:root[data-theme="tome"] .event-header::before,
+:root[data-theme="tome"] .event-header::after {
+  z-index: 0;
+}
+:root[data-theme="tome"] .event-header .rename,
+:root[data-theme="tome"] .event-header .event-title,
+:root[data-theme="tome"] .topbar {
+  position: relative;
+  z-index: 1;
+}
+
+/* Small phones: keep the star and the tab name on one line */
+@media (max-width: 359px) {
+  :root[data-theme="tome"] .tab {
+    white-space: nowrap;
+    font-size: 0.92rem;
+  }
+  :root[data-theme="tome"] .tab[aria-selected="true"]::before {
+    width: 11px;
+    height: 11px;
+    margin-right: 4px;
+  }
+}
