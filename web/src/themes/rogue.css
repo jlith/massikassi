@@ -258,7 +258,13 @@
   content: " ---  %";
 }
 
-/* Inputs: underlined fields like a terminal prompt */
+/* Inputs: underlined fields like a terminal prompt.
+   16px or more, or iOS Safari zooms in when a field gets focus (the theme's base size is 15px). */
+:root[data-theme="rogue"] input,
+:root[data-theme="rogue"] select,
+:root[data-theme="rogue"] textarea {
+  font-size: 16px;
+}
 :root[data-theme="rogue"] input,
 :root[data-theme="rogue"] .sign-button,
 :root[data-theme="rogue"] select {

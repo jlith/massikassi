@@ -380,3 +380,15 @@
     right: 366px;
   }
 }
+
+/* Toast: gold on violet (the base toast swaps text and background colours, which are both dark here) */
+:root[data-theme="tome"] .toast {
+  background: var(--violet);
+  color: var(--gold);
+  border: 2px solid var(--gold);
+  box-shadow: 0 0 0 3px #2b1a4f, 0 6px 20px rgb(0 0 0 / 40%);
+}
+:root[data-theme="tome"] .toast-action {
+  background: var(--gold);
+  color: var(--ink);
+}
