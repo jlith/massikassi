@@ -198,6 +198,8 @@ The button left of the format button picks the look: **Standard** (teal, follows
 
 The Comic theme uses two fonts, self-hosted in `web/src/fonts` (latin and latin-ext subsets, about 85 KB together): Bangers for headings and buttons, Patrick Hand for text. Both are under the SIL Open Font License (license files next to them). The browser downloads them only when the Comic theme is on. They are not npm packages.
 
+Three more themes are loaded on demand: **Blueberry** (Standard in indigo, light and dark), **Wizard's tome** (night sky, spellbook pages, potion-bottle balances and small pixel-art props) and **Roguelike** (ASCII frames, `[####....]` balance gauges and monster glyphs). Each has its own stylesheet in `web/src/themes/`, with its pictures next to it (tiny hand-made SVGs, no packages). `theme.ts` imports a stylesheet with a dynamic `import()` only when that theme is chosen, so Vite builds it as a separate file and an unused theme costs no download. The page switches once the stylesheet has arrived; if the download fails it stays on Standard. None of them puts filters or shadows on list rows, which made long lists slow in Safari before.
+
 ## Dependencies
 
 The project keeps its packages to a minimum. These are the direct dependencies and why each one is there.
