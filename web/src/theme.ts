@@ -2,19 +2,38 @@
  * Which look the app uses. "standard" is the default; "comic" is the greyscale
  * ink-and-halftone look. The choice is kept in a cookie, like the locale, and
  * applied as <html data-theme="..."> so styles can key off it.
+ *
+ * Themes in LAZY have their own stylesheet (and pictures), which Vite splits into
+ * a separate file: it is downloaded only when someone picks that theme, so an
+ * unused theme costs nothing.
  */
 import { useSyncExternalStore } from "react";
 
 export const THEMES = [
   { id: "standard", name: "Standard", description: "Teal, follows light and dark mode" },
+  { id: "blueberry", name: "Blueberry", description: "Indigo blue, follows light and dark mode" },
   { id: "comic", name: "Comic", description: "Greyscale ink and halftone dots" },
+  { id: "tome", name: "Wizard's tome", description: "Spellbook pages, potions and a watchful owl" },
+  { id: "rogue", name: "Roguelike", description: "ASCII dungeon, monsters in the corners" },
 ] as const;
 
 export type Theme = (typeof THEMES)[number]["id"];
 
 const COOKIE = "massikassi_theme";
 const ONE_YEAR = 60 * 60 * 24 * 365;
-const THEME_COLOR: Record<Theme, string> = { standard: "#0f766e", comic: "#141414" };
+const THEME_COLOR: Record<Theme, string> = {
+  standard: "#0f766e",
+  blueberry: "#3a46b8",
+  comic: "#141414",
+  tome: "#1d1240",
+  rogue: "#000000",
+};
+
+const LAZY: Partial<Record<Theme, () => Promise<unknown>>> = {
+  blueberry: () => import("./themes/blueberry.css"),
+  tome: () => import("./themes/tome.css"),
+  rogue: () => import("./themes/rogue.css"),
+};
 
 const isTheme = (value: string | undefined): value is Theme => THEMES.some((t) => t.id === value);
 
@@ -23,10 +42,20 @@ function readCookie(): string | undefined {
   return match ? decodeURIComponent(match[1]) : undefined;
 }
 
-function apply(theme: Theme) {
+function show(theme: Theme) {
   if (theme === "standard") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", THEME_COLOR[theme]);
+}
+
+/** Switches once the theme's stylesheet is in, so the page never shows half a theme. */
+function apply(theme: Theme) {
+  const load = LAZY[theme];
+  if (!load) return show(theme);
+  load().then(
+    () => current === theme && show(theme),
+    () => current === theme && show("standard"), // offline or a failed download: fall back
+  );
 }
 
 const saved = readCookie();

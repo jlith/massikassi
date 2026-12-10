@@ -1,0 +1,315 @@
+/*
+ * Roguelike: an ASCII dungeon look in the spirit of classic terminal roguelikes.
+ * Loaded only when the theme is chosen (see theme.ts).
+ * Everything is monospace text on black. Window frames are drawn with - | + characters
+ * (tiny text SVGs in ./rogue used as border-area backgrounds), balances are #### status bars,
+ * and a few monster glyphs lurk in the corners. Nothing is added to list rows.
+ */
+
+:root[data-theme="rogue"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --surface: #000000;
+  --text: #c0c0c0;
+  --muted: #808080;
+  --line: #3a3a3a;
+  --brand: #ffffff;
+  --brand-strong: #ffffff;
+  --brand-soft: #1c1c1c;
+  --plus: #4ec94e;
+  --minus: #e05050;
+  --danger: #e05050;
+  --on-brand: #000000;
+  --radius: 0px;
+  --shadow: none;
+  --yellow: #e0c040;
+  --cyan: #40c0c0;
+  --magenta: #c050c0;
+  font-family: "DejaVu Sans Mono", Menlo, Consolas, ui-monospace, monospace;
+  font-size: 15px;
+  line-height: 18px;
+}
+
+:root[data-theme="rogue"] * {
+  border-radius: 0 !important;
+}
+
+/* The message line at the very top */
+:root[data-theme="rogue"] .event-header::before {
+  content: "You enter a vault full of receipts!";
+  display: block;
+  margin: -0.25rem 0 0.75rem;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+:root[data-theme="rogue"] .logo {
+  color: var(--yellow);
+}
+:root[data-theme="rogue"] h1 {
+  font-size: 1.25rem;
+  line-height: 1.4;
+  color: #ffffff;
+  font-weight: 700;
+}
+:root[data-theme="rogue"] h1::before {
+  content: "Dlvl:1 ";
+  color: var(--muted);
+  font-weight: 400;
+}
+:root[data-theme="rogue"] h2 {
+  font-size: 1rem;
+  color: var(--cyan);
+  font-weight: 400;
+}
+:root[data-theme="rogue"] h2::before {
+  content: "--- ";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] h2::after {
+  content: " ---";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .section-head .num,
+:root[data-theme="rogue"] .totals strong {
+  color: var(--yellow);
+}
+
+/* Windows framed in ASCII: + corners, - edges, | sides */
+:root[data-theme="rogue"] .card,
+:root[data-theme="rogue"] .sheet {
+  border: solid transparent;
+  border-width: 18px 10px;
+  background:
+    url("./rogue/plus.svg") 0 0 / 10px 18px no-repeat border-box,
+    url("./rogue/plus.svg") 100% 0 / 10px 18px no-repeat border-box,
+    url("./rogue/plus.svg") 0 100% / 10px 18px no-repeat border-box,
+    url("./rogue/plus.svg") 100% 100% / 10px 18px no-repeat border-box,
+    url("./rogue/dash.svg") 10px 0 / 10px 18px repeat-x border-box,
+    url("./rogue/dash.svg") 10px 100% / 10px 18px repeat-x border-box,
+    url("./rogue/pipe.svg") 0 18px / 10px 18px repeat-y border-box,
+    url("./rogue/pipe.svg") 100% 18px / 10px 18px repeat-y border-box,
+    #000;
+  box-shadow: none;
+}
+:root[data-theme="rogue"] .list > li + li {
+  border-top: 0;
+}
+:root[data-theme="rogue"] .row {
+  font-size: 14px;
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+}
+
+/* Tabs as an inventory menu: a - Balances, b - Expenses, c - People */
+:root[data-theme="rogue"] .tabs {
+  background: #000;
+  border-bottom: 1px solid var(--line);
+  counter-reset: menu;
+}
+:root[data-theme="rogue"] .tab {
+  color: var(--text);
+  font-weight: 400;
+  counter-increment: menu;
+  white-space: nowrap;
+  font-size: 14px;
+}
+:root[data-theme="rogue"] .tab::before {
+  content: counter(menu, lower-alpha) ") ";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .tab[aria-selected="true"] {
+  background: var(--text);
+  color: #000;
+  outline: 0;
+  box-shadow: none;
+}
+:root[data-theme="rogue"] .tab[aria-selected="true"]::before {
+  color: #000;
+}
+
+/* Buttons read as [ Commands ] */
+:root[data-theme="rogue"] .button {
+  background: transparent;
+  border: 0;
+  color: #ffffff;
+  font-weight: 400;
+  padding-left: 0.4rem;
+  padding-right: 0.4rem;
+}
+:root[data-theme="rogue"] .button::before {
+  content: "[";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .button::after {
+  content: "]";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .button.primary {
+  background: var(--text);
+  color: #000;
+  padding-left: 1rem;
+  padding-right: 1rem;
+}
+:root[data-theme="rogue"] .button.primary::before,
+:root[data-theme="rogue"] .button.primary::after {
+  content: none;
+}
+:root[data-theme="rogue"] .fab > span[aria-hidden="true"],
+:root[data-theme="rogue"] .desktop-add > span[aria-hidden="true"] {
+  display: none;
+}
+/* The hero stands next to the Add expense button */
+:root[data-theme="rogue"] .button.primary.fab::after {
+  content: "@";
+  position: absolute;
+  right: -1.7rem;
+  padding: 0 0.3rem;
+  background: #000;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 1.1rem;
+}
+:root[data-theme="rogue"] .fab {
+  box-shadow: 0 0 0 4px #000;
+  overflow: visible;
+}
+:root[data-theme="rogue"] .topbar-actions .button {
+  color: var(--text);
+  border: 1px solid var(--line);
+  padding-left: 0.5rem;
+  padding-right: 0.5rem;
+}
+:root[data-theme="rogue"] .topbar-actions .button::before,
+:root[data-theme="rogue"] .topbar-actions .button::after {
+  content: none;
+}
+:root[data-theme="rogue"] .topbar-actions {
+  gap: 0.35rem;
+}
+
+/* Balance bars become status-line gauges: [#####.....] */
+:root[data-theme="rogue"] .bar {
+  position: relative;
+  height: 18px;
+  overflow: visible;
+  margin: 0 10px;
+  flex: none;
+  width: 120px; /* twelve whole cells */
+  background: url("./rogue/empty.svg") 0 0 / 10px 18px repeat-x;
+}
+:root[data-theme="rogue"] .bar::before,
+:root[data-theme="rogue"] .bar::after {
+  position: absolute;
+  top: 0;
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .bar::before {
+  content: "[";
+  left: -10px;
+}
+:root[data-theme="rogue"] .bar::after {
+  content: "]";
+  right: -10px;
+}
+:root[data-theme="rogue"] .bar-fill.plus {
+  background: url("./rogue/hash-plus.svg") 0 0 / 10px 18px repeat-x #000;
+}
+:root[data-theme="rogue"] .bar-fill.minus {
+  background: url("./rogue/hash-minus.svg") 0 0 / 10px 18px repeat-x #000;
+}
+:root[data-theme="rogue"] .avatar {
+  background: transparent;
+  color: var(--yellow);
+}
+
+/* Things lurking in the corners */
+:root[data-theme="rogue"] .page {
+  position: relative;
+}
+/* A small lit room at the foot of the page, with stairs down and a jackal */
+:root[data-theme="rogue"] .page::after {
+  content: "------\A|..d.|\A|.>..+\A------";
+  position: absolute;
+  right: 1rem;
+  bottom: 1rem;
+  white-space: pre;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 15px;
+  pointer-events: none;
+}
+/* Gold glitters next to the spending total */
+:root[data-theme="rogue"] .section-head .totals::after,
+:root[data-theme="rogue"] .section-head > .num::after {
+  content: " $";
+  color: var(--yellow);
+}
+/* A newt waits by the Settle up heading, a lichen by Balances */
+:root[data-theme="rogue"] #panel-balances .section-head:first-child h2::after {
+  content: " ---  :";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] #panel-balances .section-head:not(:first-child) h2::after {
+  content: " ---  F";
+}
+:root[data-theme="rogue"] #panel-expenses .section-head h2::after {
+  content: " ---  %";
+}
+
+/* Inputs: underlined fields like a terminal prompt */
+:root[data-theme="rogue"] input,
+:root[data-theme="rogue"] .sign-button,
+:root[data-theme="rogue"] select {
+  background: #000;
+  color: #ffffff;
+  border: 0;
+  border-bottom: 1px dashed var(--muted);
+  font-family: inherit;
+}
+:root[data-theme="rogue"] select {
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+:root[data-theme="rogue"] .toggle {
+  background: #000;
+  border: 0;
+  color: var(--text);
+}
+:root[data-theme="rogue"] .toggle::before {
+  content: "[ ]";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .toggle.on {
+  background: #000;
+  color: #ffffff;
+}
+:root[data-theme="rogue"] .toggle.on::before {
+  content: "[x]";
+  color: var(--plus);
+}
+:root[data-theme="rogue"] .share-name,
+:root[data-theme="rogue"] .share.on .share-name {
+  background: #000;
+  border: 0;
+  color: var(--text);
+}
+:root[data-theme="rogue"] .share.on .share-name {
+  color: #ffffff;
+}
+:root[data-theme="rogue"] .sheet::backdrop {
+  background: rgb(0 0 0 / 75%);
+}
+:root[data-theme="rogue"] .sheet-head h2::after {
+  content: " ---";
+  color: var(--muted);
+}
+:root[data-theme="rogue"] .sheet-footer {
+  background: #000;
+  border-top: 1px dashed var(--line);
+}
+:root[data-theme="rogue"] a,
+:root[data-theme="rogue"] .link {
+  color: var(--cyan);
+}

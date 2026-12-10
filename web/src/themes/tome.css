@@ -1,0 +1,382 @@
+/*
+ * Wizard's tome: a playful retro fantasy theme. Loaded only when the theme is chosen (see theme.ts).
+ * Night sky, spellbook-page cards, potion-bottle balances and small pixel props hiding around the page.
+ * Props are tiny pixel-art SVGs in ./tome (drawn from scratch), placed with pseudo-elements and backgrounds.
+ * Perf: no filters or backdrop-filter; list rows get nothing; the potion mask is on small bar elements only.
+ */
+
+:root[data-theme="tome"] {
+  color-scheme: dark;
+  --night: #1d1240;
+  --night2: #3b1f6b;
+  --ink: #2b1a3c;
+  --gold: #ffe9a0;
+  --gold2: #f2c14e;
+  --lilac: #c9a0ff;
+  --violet: #5a3e94;
+  --bg: var(--night);
+  --surface: #f6ecd2;
+  --text: var(--ink);
+  --muted: #7a6a8c;
+  --line: #dccaa0;
+  --brand: var(--violet);
+  --brand-strong: #3e2870;
+  --brand-soft: #ece0ff;
+  --plus: #2f8a3a;
+  --minus: #b8302a;
+  --danger: #b8302a;
+  --on-brand: var(--gold);
+  --radius: 6px 16px 6px 16px;
+  --shadow: none;
+  font-family: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+
+/* Night sky: two star layers and a soft glow, painted once with the page */
+:root[data-theme="tome"] body {
+  color: var(--gold);
+  background:
+    radial-gradient(1.5px 1.5px at 30px 40px, #fff 50%, transparent 51%),
+    radial-gradient(1px 1px at 140px 90px, #fffc 50%, transparent 51%),
+    radial-gradient(1.5px 1.5px at 230px 20px, var(--gold) 50%, transparent 51%),
+    radial-gradient(1px 1px at 80px 130px, #fff9 50%, transparent 51%),
+    radial-gradient(120% 50% at 80% 0%, #6a3fb055, transparent 70%),
+    linear-gradient(var(--night), var(--night2) 900px, var(--night2));
+  background-size: 260px 150px, 260px 150px, 260px 150px, 260px 150px, auto, auto;
+  background-repeat: repeat, repeat, repeat, repeat, no-repeat, no-repeat;
+}
+:root[data-theme="tome"] .page {
+  position: relative;
+}
+
+/* Header text sits on the sky, so it is light */
+:root[data-theme="tome"] .event-header,
+:root[data-theme="tome"] .section-head,
+:root[data-theme="tome"] .hint,
+:root[data-theme="tome"] .empty {
+  color: var(--gold);
+}
+:root[data-theme="tome"] .section-head .muted,
+:root[data-theme="tome"] .event-header .muted,
+:root[data-theme="tome"] .page > .muted,
+:root[data-theme="tome"] .hint {
+  color: #c9b8ee;
+}
+:root[data-theme="tome"] .logo {
+  color: var(--gold);
+}
+:root[data-theme="tome"] .event-header {
+  position: relative;
+}
+:root[data-theme="tome"] h1 {
+  font-style: italic;
+  color: var(--gold);
+  text-shadow: 0 2px 0 #00000055;
+}
+:root[data-theme="tome"] .event-title .icon-button {
+  color: var(--lilac);
+}
+
+/* Moon and a bat beside the title */
+:root[data-theme="tome"] .event-header::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 64px;
+  width: 112px;
+  height: 64px;
+  pointer-events: none;
+  background: url("./tome/bat.svg") 0 28px / 26px 12px no-repeat, url("./tome/moon.svg") 64px 0 / 48px 45px no-repeat,
+    url("./tome/tiny.svg") 40px 6px / 6px 6px no-repeat, url("./tome/star.svg") 20px 0 / 14px 14px no-repeat;
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] .event-title {
+  padding-right: 110px;
+}
+
+/* Top bar buttons: little round charms */
+:root[data-theme="tome"] .topbar-actions .button {
+  background: #2b1a4f;
+  border: 2px solid var(--lilac);
+  color: var(--gold);
+}
+
+/* Tabs: gold underline with a star on the chosen one */
+:root[data-theme="tome"] .tabs {
+  background: var(--night);
+  border-bottom: 1px solid #5a3e94;
+  border-radius: 0;
+}
+:root[data-theme="tome"] .tab {
+  color: #c9b8ee;
+  border-radius: 0;
+  font-size: 1.02rem;
+}
+:root[data-theme="tome"] .tab[aria-selected="true"] {
+  background: transparent;
+  color: var(--gold);
+  outline: 0;
+  box-shadow: inset 0 -3px 0 var(--gold);
+}
+:root[data-theme="tome"] .tab[aria-selected="true"]::before {
+  content: "";
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -1px;
+  background: url("./tome/star.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+/* A spider dangling on its thread from the tip of the moon */
+:root[data-theme="tome"] .event-header::before {
+  content: "";
+  position: absolute;
+  right: 12px;
+  top: 104px;
+  width: 18px;
+  height: 30px;
+  pointer-events: none;
+  background: url("./tome/spider.svg") 0 100% / 18px 12px no-repeat,
+    linear-gradient(#c9b8ee99, #c9b8ee99) 8px 0 / 1px 20px no-repeat;
+  image-rendering: pixelated;
+}
+
+/* Spellbook pages: parchment, gold corner flourishes, a violet binding ring */
+:root[data-theme="tome"] .card {
+  background:
+    url("./tome/corner-tl.svg") 6px 6px / 20px 14px no-repeat,
+    url("./tome/corner-tr.svg") calc(100% - 6px) 6px / 14px 20px no-repeat,
+    url("./tome/corner-br.svg") calc(100% - 6px) calc(100% - 6px) / 20px 14px no-repeat,
+    url("./tome/corner-bl.svg") 6px calc(100% - 6px) / 14px 20px no-repeat,
+    var(--surface);
+  border: 2px solid #a2793a;
+  box-shadow: 0 0 0 4px var(--violet), 0 0 0 5px #2b1a4f;
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] .card,
+:root[data-theme="tome"] .sheet {
+  color: var(--ink);
+}
+:root[data-theme="tome"] .card .row,
+:root[data-theme="tome"] .card p {
+  image-rendering: auto;
+}
+:root[data-theme="tome"] .list > li + li {
+  border-top: 1px solid var(--line);
+}
+:root[data-theme="tome"] .card .muted {
+  color: #7a6a8c;
+}
+:root[data-theme="tome"] .list,
+:root[data-theme="tome"] .section-head {
+  margin-left: 4px;
+  margin-right: 4px;
+}
+
+/* Heading icons: crystal ball for Settle up, spellbook for the rest */
+:root[data-theme="tome"] .section-head {
+  position: relative;
+  margin-top: 1.75rem;
+}
+:root[data-theme="tome"] .section-head h2 {
+  color: var(--gold);
+  font-size: 1.15rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root[data-theme="tome"] .section-head h2::before {
+  content: "";
+  width: 24px;
+  height: 17px;
+  background: url("./tome/book.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] #panel-balances .section-head:first-child h2::before {
+  width: 22px;
+  height: 20px;
+  background-image: url("./tome/ball.svg");
+}
+/* The owl perches on the Balances page, between the heading and the total */
+:root[data-theme="tome"] #panel-balances .section-head:not(:first-child)::after {
+  content: "";
+  position: absolute;
+  left: 46%;
+  bottom: -10px;
+  width: 50px;
+  height: 58px;
+  background: url("./tome/owl.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Buttons */
+:root[data-theme="tome"] .button {
+  border: 2px solid var(--violet);
+  background: #fffaf0;
+  color: var(--violet);
+}
+:root[data-theme="tome"] .button.primary {
+  background: linear-gradient(#6a48aa, var(--violet));
+  border: 2px solid var(--gold);
+  color: var(--gold);
+}
+@media (hover: hover) {
+  :root[data-theme="tome"] .button.primary:hover {
+    background: #6a48aa;
+  }
+}
+:root[data-theme="tome"] .fab,
+:root[data-theme="tome"] .desktop-add {
+  box-shadow: 0 0 0 3px #2b1a4f, 0 0 22px #c9a0ff99;
+  overflow: visible;
+}
+/* The wand replaces the plus, and a mouse peeks over the Add expense button */
+:root[data-theme="tome"] .fab::before,
+:root[data-theme="tome"] .desktop-add::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  margin: -4px 0 -4px -4px;
+  background: url("./tome/wand.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] .fab::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  top: -19px;
+  width: 34px;
+  height: 17px;
+  background: url("./tome/mouse.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+:root[data-theme="tome"] .fab > span[aria-hidden="true"],
+:root[data-theme="tome"] .desktop-add > span[aria-hidden="true"] {
+  display: none;
+}
+
+/* Glowing mushrooms at the foot of the page */
+:root[data-theme="tome"] .page::after {
+  content: "";
+  position: absolute;
+  right: 16px;
+  bottom: 18px;
+  width: 54px;
+  height: 30px;
+  background: url("./tome/mush.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* Balance bars become rows of potion bottles: empty glass behind, liquid masked to bottle shapes */
+:root[data-theme="tome"] .bar {
+  height: 26px;
+  border-radius: 0;
+  flex: none;
+  width: 140px; /* seven whole bottles */
+  background: url("./tome/bottle-glass.svg") 0 0 / 20px 26px repeat-x;
+  image-rendering: pixelated;
+  position: relative;
+}
+:root[data-theme="tome"] .bar-fill {
+  border-radius: 0;
+  -webkit-mask: url("./tome/bottle-mask.svg") 0 0 / 20px 26px repeat-x;
+  mask: url("./tome/bottle-mask.svg") 0 0 / 20px 26px repeat-x;
+}
+:root[data-theme="tome"] .bar-fill.plus {
+  background: linear-gradient(#8fe36a 0 45%, #3fae3f 45%);
+}
+:root[data-theme="tome"] .bar-fill.minus {
+  background: linear-gradient(#ff9a8a 0 45%, #d8382b 45%);
+}
+:root[data-theme="tome"] .avatar {
+  background: var(--violet);
+  color: var(--gold);
+}
+
+/* The add expense sheet: a page torn from the book */
+:root[data-theme="tome"] .sheet {
+  border: 2px solid #a2793a;
+  box-shadow: 0 0 0 4px var(--violet);
+  background:
+    url("./tome/corner-tl.svg") 8px 8px / 20px 14px no-repeat,
+    url("./tome/corner-tr.svg") calc(100% - 8px) 8px / 14px 20px no-repeat,
+    var(--surface);
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] .sheet > * {
+  image-rendering: auto;
+}
+:root[data-theme="tome"] .sheet::backdrop {
+  background: rgb(20 8 40 / 70%);
+}
+:root[data-theme="tome"] .sheet-head h2 {
+  font-style: italic;
+  font-size: 1.3rem;
+  color: var(--violet);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+:root[data-theme="tome"] .sheet-head h2::before {
+  content: "";
+  width: 26px;
+  height: 26px;
+  background: url("./tome/wand.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] .sheet-footer {
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+:root[data-theme="tome"] input,
+:root[data-theme="tome"] .sign-button {
+  background: #fffaf0;
+  border: 1px solid #c4ab78;
+}
+:root[data-theme="tome"] .toggle {
+  background: #fffaf0;
+  border-color: #c4ab78;
+}
+:root[data-theme="tome"] .toggle.on,
+:root[data-theme="tome"] .share.on .share-name {
+  background: var(--violet);
+  border-color: var(--gold);
+  color: var(--gold);
+}
+:root[data-theme="tome"] a,
+:root[data-theme="tome"] .link {
+  color: var(--violet);
+}
+:root[data-theme="tome"] .section-head .link,
+:root[data-theme="tome"] .page > a {
+  color: var(--gold);
+}
+
+/* Desktop: a candle on each side of the book */
+@media (min-width: 900px) {
+  :root[data-theme="tome"] .page::before {
+    content: "";
+    position: absolute;
+    left: -64px;
+    top: 230px;
+    width: 30px;
+    height: 56px;
+    background: url("./tome/candle.svg") center / contain no-repeat;
+    image-rendering: pixelated;
+  }
+  :root[data-theme="tome"] .event-header::after {
+    top: 4px;
+    right: 360px;
+  }
+  :root[data-theme="tome"] .event-title {
+    padding-right: 0;
+  }
+  :root[data-theme="tome"] .event-header::before {
+    top: 44px;
+    right: 366px;
+  }
+}
