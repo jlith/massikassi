@@ -1,25 +1,36 @@
-/** Events this browser has opened, so people can find them again without the link. */
-export interface RecentEvent {
+/**
+ * Favorite events, kept only in this browser (localStorage, never sent to the
+ * server), so people can find events again without the link and stay
+ * anonymous. Events you create are added automatically; any event can be
+ * starred or unstarred. `settled` is remembered from the last time the event
+ * was opened here, so the front page needs no extra requests.
+ */
+export interface FavoriteEvent {
   code: string;
   name: string;
-  visited: string;
+  /** When this browser last opened the event (ISO). The list is sorted by it. */
+  opened: string;
+  settled?: boolean;
 }
 
-const KEY = "massikassi.recent";
-const MAX = 12;
+const KEY = "massikassi.favorites";
+/** The old "recent events" list: its events become favorites once, so nobody loses their list. */
+const OLD_KEY = "massikassi.recent";
+/** A generous cap, only so the stored list can't grow without bound. */
+const MAX = 100;
 
-export function getRecent(): RecentEvent[] {
+function read(key: string): unknown[] | undefined {
   try {
-    const list = JSON.parse(localStorage.getItem(KEY) ?? "[]");
-    return Array.isArray(list) ? list.filter((e) => typeof e?.code === "string" && typeof e?.name === "string") : [];
+    const raw = localStorage.getItem(key);
+    if (raw === null) return undefined;
+    const list = JSON.parse(raw);
+    return Array.isArray(list) ? list : [];
   } catch {
-    return [];
+    return undefined;
   }
 }
 
-export function rememberEvent(code: string, name: string) {
-  const list = getRecent().filter((e) => e.code !== code);
-  list.unshift({ code, name, visited: new Date().toISOString() });
+function save(list: FavoriteEvent[]) {
   try {
     localStorage.setItem(KEY, JSON.stringify(list.slice(0, MAX)));
   } catch {
@@ -27,8 +38,51 @@ export function rememberEvent(code: string, name: string) {
   }
 }
 
-export function forgetEvent(code: string) {
-  localStorage.setItem(KEY, JSON.stringify(getRecent().filter((e) => e.code !== code)));
+export function getFavorites(): FavoriteEvent[] {
+  let list = read(KEY);
+  if (list === undefined) {
+    const old = read(OLD_KEY);
+    if (old) {
+      list = old.map((e) => {
+        const { code, name, visited } = (e ?? {}) as { code?: unknown; name?: unknown; visited?: unknown };
+        return { code, name, opened: visited };
+      });
+      save(list.filter(valid));
+      try {
+        localStorage.removeItem(OLD_KEY);
+      } catch {
+        // Nothing to do: the migration runs again next time.
+      }
+    }
+  }
+  return (list ?? []).filter(valid).sort((a, b) => (a.opened < b.opened ? 1 : a.opened > b.opened ? -1 : 0));
+}
+
+function valid(e: unknown): e is FavoriteEvent {
+  const f = e as FavoriteEvent;
+  return typeof f?.code === "string" && typeof f?.name === "string" && typeof f?.opened === "string";
+}
+
+export function isFavorite(code: string): boolean {
+  return getFavorites().some((e) => e.code === code);
+}
+
+/** Stars an event (or puts it back, e.g. on Undo). */
+export function addFavorite(event: FavoriteEvent) {
+  save([event, ...getFavorites().filter((e) => e.code !== event.code)]);
+}
+
+export function removeFavorite(code: string) {
+  save(getFavorites().filter((e) => e.code !== code));
+}
+
+/** On opening an event: refresh its name and settled status, if it is a favorite. */
+export function refreshFavorite(code: string, name: string, settled: boolean) {
+  const list = getFavorites();
+  const i = list.findIndex((e) => e.code === code);
+  if (i < 0) return;
+  list[i] = { ...list[i], name, settled, opened: new Date().toISOString() };
+  save(list);
 }
 
 const FOCUS_KEY = "massikassi.focus";
@@ -49,8 +103,8 @@ export function setFocusPerson(code: string, personId: string) {
     const next = map && typeof map === "object" && !Array.isArray(map) ? map : {};
     if (personId) next[code] = personId;
     else delete next[code];
-    // Only events still in the recent list are worth remembering.
-    const known = new Set(getRecent().map((e) => e.code));
+    // Only favorite events are worth remembering.
+    const known = new Set(getFavorites().map((e) => e.code));
     for (const key of Object.keys(next)) if (!known.has(key) && key !== code) delete next[key];
     localStorage.setItem(FOCUS_KEY, JSON.stringify(next));
   } catch {

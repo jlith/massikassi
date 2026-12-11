@@ -13,7 +13,7 @@ import { SettleSheet, type Settling } from "../components/SettleSheet";
 import { PeopleView } from "../components/PeopleView";
 import { Toast, type ToastContent } from "../components/Toast";
 import { formatMoney } from "../format";
-import { rememberEvent } from "../recent";
+import { addFavorite, isFavorite, refreshFavorite, removeFavorite } from "../recent";
 import { NotFound } from "./NotFound";
 
 type Tab = "expenses" | "balances" | "people";
@@ -90,7 +90,6 @@ export function EventPage({ code }: { code: string }) {
       firstLoad.current = false;
       setEvent(loaded);
       setLoadError(undefined);
-      rememberEvent(loaded.id, loaded.name);
     } catch (e) {
       setLoadError(e as ApiError);
     }
@@ -108,7 +107,6 @@ export function EventPage({ code }: { code: string }) {
     try {
       const updated = await call();
       setEvent(updated);
-      rememberEvent(updated.id, updated.name);
       return updated;
     } catch (e) {
       onError((e as Error).message);
@@ -164,6 +162,26 @@ export function EventPage({ code }: { code: string }) {
   );
 
   const resolution = useMemo(() => (event ? settle(event) : undefined), [event]);
+  const settled = event && resolution ? isSettled(event, resolution) : false;
+
+  // Favorites (kept only in this browser): the star in the header adds or removes this event.
+  const [favorite, setFavorite] = useState(() => isFavorite(code));
+  useEffect(() => {
+    // Keep the front page's name and "Settled" up to date for a favorite event.
+    if (event) refreshFavorite(event.id, event.name, settled);
+  }, [event, settled]);
+  const toggleFavorite = useCallback(() => {
+    if (!event) return;
+    if (isFavorite(event.id)) {
+      removeFavorite(event.id);
+      setFavorite(false);
+      setToast("Removed from favorites");
+    } else {
+      addFavorite({ code: event.id, name: event.name, opened: new Date().toISOString(), settled });
+      setFavorite(true);
+      setToast("Added to favorites. Find it on the front page.");
+    }
+  }, [event, settled, setToast]);
 
   if (loadError?.status === 404) {
     return <NotFound message="There's no event at this link. Check that you copied the whole link." />;
@@ -187,7 +205,10 @@ export function EventPage({ code }: { code: string }) {
 
   return (
     <div className="page event">
-      <EventHeader event={event} mutate={mutate} onToast={setToast} settled={isSettled(event, resolution)} />
+      <EventHeader event={event} mutate={mutate} onToast={setToast} settled={settled}
+        favorite={favorite}
+        onToggleFavorite={toggleFavorite}
+      />
 
       <nav className="tabs" role="tablist" aria-label="Event" onKeyDown={moveTab}>
         {TABS.map(([id, label]) => (

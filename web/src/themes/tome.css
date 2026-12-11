@@ -484,3 +484,9 @@
 :root[data-theme="tome"] .settled-badge-check {
   display: none;
 }
+:root[data-theme="tome"] .event-title .favorite-star.on {
+  color: var(--gold2);
+}
+:root[data-theme="tome"] .card .favorite-star.on {
+  color: #b8862a;
+}

@@ -1299,3 +1299,25 @@ legend .link {
 .settled-text + .settled-meta {
   margin-top: 0.6rem !important;
 }
+
+/* Favorites: a star by the event name and on the front page list */
+.favorite-star {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.favorite-star.on {
+  color: #d99a00;
+}
+.favorite-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.empty-favorites {
+  padding: 1rem;
+  margin: 0;
+}
+.settled-badge-check {
+  margin-right: 0.25em;
+}
