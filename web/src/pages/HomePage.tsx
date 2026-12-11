@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LIMITS } from "../../../shared/src/event";
 import { api } from "../api";
 import { LocalePicker } from "../components/LocalePicker";
 import { Logo } from "../components/Logo";
 import { ThemePicker } from "../components/ThemePicker";
 import { formatDate } from "../format";
-import { addFavorite, getFavorites, removeFavorite, type FavoriteEvent } from "../recent";
+import { addFavorite, applyStatuses, getFavorites, removeFavorite, type FavoriteEvent } from "../recent";
 import { Toast, type ToastContent } from "../components/Toast";
 import { eventPath, navigate } from "../router";
 
@@ -17,6 +17,27 @@ export function HomePage() {
   const [error, setError] = useState<string>();
   const [favorites, setFavorites] = useState(getFavorites);
   const [toast, setToast] = useState<ToastContent>();
+
+  // Show the stored list at once, then refresh names and "Settled" from the server in one request,
+  // so a payment someone else marked shows up without opening the event. Failures keep the stored values.
+  useEffect(() => {
+    const codes = getFavorites()
+      .slice(0, 50)
+      .map((f) => f.code);
+    if (codes.length === 0) return;
+    let cancelled = false;
+    api
+      .eventStatus(codes)
+      .then(({ events }) => {
+        if (cancelled) return;
+        applyStatuses(events);
+        setFavorites(getFavorites());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function unfavorite(f: FavoriteEvent) {
     removeFavorite(f.code);
@@ -151,7 +172,7 @@ export function HomePage() {
             name.
           </p>
         )}
-        <p className="hint muted">Favorites are kept only in this browser. Nothing is sent to the server.</p>
+        <p className="hint muted">Favorites are kept only in this browser. The server never stores your list.</p>
       </section>
       {toast && <Toast toast={toast} onDone={() => setToast(undefined)} />}
     </div>

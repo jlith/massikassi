@@ -6,7 +6,7 @@ import { api, ApiError } from "../api";
 import { ChangeLog } from "../components/ChangeLog";
 import { BalancesView } from "../components/BalancesView";
 import { EventHeader } from "../components/EventHeader";
-import { isSettled } from "../settled";
+import { isSettled } from "../../../shared/src/settled";
 import { ExpenseList } from "../components/ExpenseList";
 import { ExpenseSheet } from "../components/ExpenseSheet";
 import { SettleSheet, type Settling } from "../components/SettleSheet";

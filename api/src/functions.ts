@@ -1,5 +1,6 @@
 import { type HttpHandler, type HttpRequest, type HttpResponseInit, type InvocationContext } from "@azure/functions";
-import type { MassikassiEvent } from "../../shared/src/event";
+import { settle, type MassikassiEvent } from "../../shared/src/event";
+import { isSettled } from "../../shared/src/settled";
 import * as domain from "./domain";
 import { EVENT_CODE_PATTERN, HttpError } from "./domain";
 import { EMAIL_PATTERN, inviteEmail, sendEmail } from "./email";
@@ -136,6 +137,35 @@ route("getEvent", {
     const event = await getStore().get(eventCode(request));
     if (!event) throw new HttpError(404, "Event not found");
     return json(200, event);
+  }),
+});
+
+/** The most events one status request may ask about (the front page asks about its favorites). */
+export const STATUS_MAX_CODES = 50;
+
+/**
+ * POST /api/status { codes: [...] } -> { events: [{ code, name, settled }] }
+ * Lets the front page show each favorite's current name and whether it is
+ * settled, in one request. Codes go in the body, not the URL, so they stay
+ * out of request logs. Unknown or malformed codes are simply left out.
+ */
+route("eventStatus", {
+  route: "status",
+  methods: ["POST"],
+  authLevel: "anonymous",
+  handler: handle(async (request) => {
+    const body = await readBody(request);
+    if (!Array.isArray(body.codes)) throw new HttpError(400, "codes must be a list of event codes");
+    const codes = [...new Set(body.codes.filter((c): c is string => typeof c === "string" && EVENT_CODE_PATTERN.test(c)))];
+    if (codes.length > STATUS_MAX_CODES) throw new HttpError(400, `Ask about at most ${STATUS_MAX_CODES} events at a time`);
+    if (codes.length === 0) return json(200, { events: [] });
+    await consume(getCounter(), clientNetwork(request.headers.get("x-forwarded-for")), limits.status());
+    const store = getStore();
+    const found = await Promise.all(codes.map((code) => store.get(code)));
+    const events = found
+      .filter((e): e is MassikassiEvent => e !== undefined)
+      .map((e) => ({ code: e.id, name: e.name, settled: isSettled(e, settle(e)) }));
+    return json(200, { events });
   }),
 });
 

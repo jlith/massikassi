@@ -1,5 +1,5 @@
-import type { Resolution } from "../../shared/src/costSharing";
-import type { MassikassiEvent } from "../../shared/src/event";
+import type { Resolution } from "./costSharing";
+import type { MassikassiEvent } from "./event";
 
 /**
  * An event is settled when it has at least one real expense (not only

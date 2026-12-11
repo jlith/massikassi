@@ -169,6 +169,7 @@ Static Web Apps has no built-in rate limiting, so the API counts requests itself
 | --- | --- | --- |
 | Create an event | 10 per hour and 30 per day per IP | `429 Too Many Requests` with `Retry-After` |
 | Send an invite email | 3 per day per IP, and 200 per day in total | The event is created, but the email is skipped |
+| Front page status check (Settled on favorites) | 120 per hour per IP, at most 50 events per request | `429`; the front page keeps the stored values |
 
 Invite emails are sent from the Azure-managed domain (`DoNotReply@<id>.azurecomm.net`, shown as "Massikassi") until a custom domain such as massikassi.fi is set up. Azure allows a managed domain only 5 emails a minute and 10 an hour per subscription, and that can't be raised. Beyond it the event is still created, and the failed email is logged. A verified custom domain starts at 30 a minute and 100 an hour and can be raised.
 
@@ -190,6 +191,7 @@ Amounts and dates are formatted with the browser's language (`navigator.language
 | `ACS_CONNECTION_STRING`, `EMAIL_SENDER` | Azure Communication Services connection string and sender address. Without both, invite emails are written to the log instead of sent |
 | `RATE_LIMIT_CREATE_PER_HOUR`, `RATE_LIMIT_CREATE_PER_DAY` | Event creation limits per IP (defaults 10 and 30) |
 | `RATE_LIMIT_EMAIL_PER_DAY`, `RATE_LIMIT_EMAIL_GLOBAL_PER_DAY` | Invite email limits per IP and in total (defaults 3 and 200) |
+| `RATE_LIMIT_STATUS_PER_HOUR` | Front page status checks per IP (default 120; each reads up to 50 favorite events) |
 | `RATE_LIMIT_SALT` | Secret used to hash IP addresses. Set a long random value in Azure |
 
 ### Themes

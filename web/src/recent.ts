@@ -2,8 +2,8 @@
  * Favorite events, kept only in this browser (localStorage, never sent to the
  * server), so people can find events again without the link and stay
  * anonymous. Events you create are added automatically; any event can be
- * starred or unstarred. `settled` is remembered from the last time the event
- * was opened here, so the front page needs no extra requests.
+ * starred or unstarred. `name` and `settled` are remembered, so the front page
+ * shows them at once; it then asks the server for the current ones in one request.
  */
 export interface FavoriteEvent {
   code: string;
@@ -74,6 +74,16 @@ export function addFavorite(event: FavoriteEvent) {
 
 export function removeFavorite(code: string) {
   save(getFavorites().filter((e) => e.code !== code));
+}
+
+/** After the front page asked the server: store the current names and settled status. Keeps `opened` as it was. */
+export function applyStatuses(statuses: ReadonlyArray<{ code: string; name: string; settled: boolean }>) {
+  const byCode = new Map(statuses.map((s) => [s.code, s]));
+  const list = getFavorites().map((e) => {
+    const s = byCode.get(e.code);
+    return s ? { ...e, name: s.name, settled: s.settled } : e;
+  });
+  save(list);
 }
 
 /** On opening an event: refresh its name and settled status, if it is a favorite. */

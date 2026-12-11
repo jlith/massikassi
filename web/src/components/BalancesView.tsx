@@ -5,7 +5,7 @@ import { formatCents, formatDate, compareNames, sortByName } from "../format";
 import { getFocusPerson, setFocusPerson } from "../recent";
 import { MoneyTotals } from "./MoneyTotals";
 import { moneyTotals } from "../../../shared/src/event";
-import { isSettled, lastSettlement } from "../settled";
+import { isSettled, lastSettlement } from "../../../shared/src/settled";
 
 export const BalancesView = memo(function BalancesView({
   event,

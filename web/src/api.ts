@@ -9,7 +9,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(method: string, path: string, body?: unknown): Promise<MassikassiEvent> {
+async function request<T = MassikassiEvent>(method: string, path: string, body?: unknown): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`/api/${path}`, {
@@ -22,7 +22,13 @@ async function request(method: string, path: string, body?: unknown): Promise<Ma
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(res.status, data.error ?? `Request failed (${res.status})`);
-  return data as MassikassiEvent;
+  return data as T;
+}
+
+export interface EventStatus {
+  code: string;
+  name: string;
+  settled: boolean;
 }
 
 export interface PaymentInput {
@@ -41,6 +47,8 @@ export interface PaymentInput {
 }
 
 export const api = {
+  /** Current name and settled status of up to 50 events, for the front page favorites. */
+  eventStatus: (codes: string[]) => request<{ events: EventStatus[] }>("POST", "status", { codes }),
   createEvent: (body: { name: string; creatorName: string; email?: string }) => request("POST", "events", body),
   getEvent: (code: string) => request("GET", `events/${code}`),
   renameEvent: (code: string, name: string) => request("PATCH", `events/${code}`, { name }),

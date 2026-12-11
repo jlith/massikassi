@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { divideAmong, settle, type MassikassiEvent, type Payment } from "../src/event";
-import { isSettled, lastSettlement } from "../../web/src/settled";
+import { isSettled, lastSettlement } from "../src/settled";
 
 const people = [
   { id: "a", name: "Anna" },
