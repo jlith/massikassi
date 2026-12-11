@@ -409,6 +409,10 @@
   position: relative;
   z-index: 1;
 }
+/* The top bar holds the theme and language menus: keep it above the sticky tabs (z-index 4) */
+:root[data-theme="tome"] .topbar {
+  z-index: 6;
+}
 
 /* Small phones: keep the star and the tab name on one line */
 @media (max-width: 359px) {
