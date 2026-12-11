@@ -1240,3 +1240,84 @@ legend .link {
     display: none;
   }
 }
+
+/* Settled: nobody owes anything (see settled.ts) */
+.event-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.settled-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 0.8rem;
+  background: color-mix(in srgb, var(--plus) 15%, transparent);
+  color: var(--plus);
+  border: 1px solid color-mix(in srgb, var(--plus) 45%, transparent);
+}
+.settled-banner {
+  padding: 1.25rem 1rem 1rem;
+  margin: 0 0 0.75rem;
+  text-align: center;
+}
+.settled-banner p {
+  margin: 0;
+}
+.settled-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--plus);
+}
+.settled-check {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: var(--plus);
+  color: #fff;
+  font-size: 1.6rem;
+}
+.settled-kicker {
+  display: none;
+}
+.settled-text {
+  margin-top: 0.25rem !important;
+}
+.settled-meta {
+  margin-top: 0.15rem !important;
+  font-size: 0.875rem;
+}
+.settled-text + .settled-meta {
+  margin-top: 0.6rem !important;
+}
+
+/* Favorites: a star by the event name and on the front page list */
+.favorite-star {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+.favorite-star.on {
+  color: #d99a00;
+}
+.favorite-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+.empty-favorites {
+  padding: 1rem;
+  margin: 0;
+}
+.settled-badge-check {
+  margin-right: 0.25em;
+}

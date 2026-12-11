@@ -1,9 +1,11 @@
 import { memo, useEffect, useId, useState } from "react";
 import type { Resolution, Transfer } from "../../../shared/src/costSharing";
 import type { MassikassiEvent } from "../../../shared/src/event";
-import { formatCents, compareNames, sortByName } from "../format";
+import { formatCents, formatDate, compareNames, sortByName } from "../format";
 import { getFocusPerson, setFocusPerson } from "../recent";
 import { MoneyTotals } from "./MoneyTotals";
+import { moneyTotals } from "../../../shared/src/event";
+import { isSettled, lastSettlement } from "../../../shared/src/settled";
 
 export const BalancesView = memo(function BalancesView({
   event,
@@ -32,6 +34,7 @@ export const BalancesView = memo(function BalancesView({
   const rows = people.map((p) => ({ id: p.id, name: p.name, cents: byName.get(p.name) ?? 0 }));
   const max = Math.max(1, ...rows.map((r) => Math.abs(r.cents)));
   const focusCents = focus ? (byName.get(focus.name) ?? 0) : 0;
+  const settled = isSettled(event, resolution);
 
   if (event.participants.length < 2 && event.payments.length === 0) {
     return (
@@ -51,7 +54,7 @@ export const BalancesView = memo(function BalancesView({
     <>
       <div className="section-head">
         <h2>Settle up</h2>
-        {event.participants.length > 2 && (
+        {event.participants.length > 2 && !settled && (
           <span className="focus-picker">
             <label htmlFor={selectId} className="muted">
               Show for
@@ -67,7 +70,8 @@ export const BalancesView = memo(function BalancesView({
           </span>
         )}
       </div>
-      {focus && event.payments.length > 0 && (
+      {settled && <SettledBanner event={event} />}
+      {!settled && focus && event.payments.length > 0 && (
         <p className="card focus-summary" role="status">
           {focusCents < 0 ? (
             <>
@@ -86,7 +90,7 @@ export const BalancesView = memo(function BalancesView({
           )}
         </p>
       )}
-      {transfers.length === 0 ? (
+      {settled ? null : transfers.length === 0 ? (
         !focus && (
           <p className="card settled">
             {event.payments.length
@@ -149,3 +153,26 @@ export const BalancesView = memo(function BalancesView({
     </>
   );
 });
+
+/** Shown in place of the "who pays whom" list once nobody owes anything. */
+function SettledBanner({ event }: { event: MassikassiEvent }) {
+  const expenses = event.payments.filter((p) => !p.settlement).length;
+  const { spent } = moneyTotals(event.payments);
+  const last = lastSettlement(event);
+  return (
+    <div className="card settled-banner" role="status">
+      <p className="settled-title">
+        <span className="settled-check" aria-hidden="true">
+          ✓
+        </span>
+        <span className="settled-kicker">Quest complete</span>
+        All settled
+      </p>
+      <p className="settled-text">Nobody owes anything.</p>
+      <p className="settled-meta muted">
+        {expenses} {expenses === 1 ? "expense" : "expenses"} · Spent <strong className="num">{formatCents(spent)}</strong>
+      </p>
+      {last && <p className="settled-meta muted">Last payment marked {formatDate(last)}</p>}
+    </div>
+  );
+}

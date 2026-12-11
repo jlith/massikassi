@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LIMITS } from "../../../shared/src/event";
 import { api } from "../api";
 import { LocalePicker } from "../components/LocalePicker";
 import { Logo } from "../components/Logo";
 import { ThemePicker } from "../components/ThemePicker";
 import { formatDate } from "../format";
-import { forgetEvent, getRecent, rememberEvent } from "../recent";
+import { addFavorite, applyStatuses, getFavorites, removeFavorite, type FavoriteEvent } from "../recent";
+import { Toast, type ToastContent } from "../components/Toast";
 import { eventPath, navigate } from "../router";
 
 export function HomePage() {
@@ -14,7 +15,44 @@ export function HomePage() {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
-  const [recent, setRecent] = useState(getRecent);
+  const [favorites, setFavorites] = useState(getFavorites);
+  const [toast, setToast] = useState<ToastContent>();
+
+  // Show the stored list at once, then refresh names and "Settled" from the server in one request,
+  // so a payment someone else marked shows up without opening the event. Failures keep the stored values.
+  useEffect(() => {
+    const codes = getFavorites()
+      .slice(0, 50)
+      .map((f) => f.code);
+    if (codes.length === 0) return;
+    let cancelled = false;
+    api
+      .eventStatus(codes)
+      .then(({ events }) => {
+        if (cancelled) return;
+        applyStatuses(events);
+        setFavorites(getFavorites());
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  function unfavorite(f: FavoriteEvent) {
+    removeFavorite(f.code);
+    setFavorites(getFavorites());
+    setToast({
+      message: `Removed ${f.name} from favorites`,
+      action: {
+        label: "Undo",
+        run: () => {
+          addFavorite(f);
+          setFavorites(getFavorites());
+        },
+      },
+    });
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -22,7 +60,8 @@ export function HomePage() {
     setError(undefined);
     try {
       const event = await api.createEvent({ name, creatorName, email: email || undefined });
-      rememberEvent(event.id, event.name);
+      // Events you create are favorites from the start.
+      addFavorite({ code: event.id, name: event.name, opened: new Date().toISOString() });
       navigate(eventPath(event.id));
     } catch (err) {
       setError((err as Error).message);
@@ -89,40 +128,53 @@ export function HomePage() {
         </button>
       </form>
 
-      {recent.length > 0 && (
-        <section className="recent">
-          <h2>Your recent events</h2>
+      <section className="recent favorites">
+        <h2>Favorites</h2>
+        {favorites.length > 0 ? (
           <ul className="list card">
-            {recent.map((r) => (
-              <li key={r.code} className="row">
+            {favorites.map((f) => (
+              <li key={f.code} className="row">
                 <a
                   className="row-main"
-                  href={eventPath(r.code)}
+                  href={eventPath(f.code)}
                   onClick={(e) => {
                     e.preventDefault();
-                    navigate(eventPath(r.code));
+                    navigate(eventPath(f.code));
                   }}
                 >
-                  <strong>{r.name}</strong>
-                  <small className="muted">Opened {formatDate(r.visited)}</small>
+                  <strong>{f.name}</strong>
+                  <small className="muted favorite-meta">
+                    {f.settled && (
+                      <span className="settled-badge">
+                        <span className="settled-badge-check" aria-hidden="true">
+                          ✓
+                        </span>
+                        Settled
+                      </span>
+                    )}
+                    <span>Opened {formatDate(f.opened)}</span>
+                  </small>
                 </a>
                 <button
-                  className="icon-button large"
-                  aria-label={`Remove ${r.name} from this list`}
-                  title="Remove from this list"
-                  onClick={() => {
-                    forgetEvent(r.code);
-                    setRecent(getRecent());
-                  }}
+                  className="icon-button large favorite-star on"
+                  aria-label={`Remove ${f.name} from favorites`}
+                  title="Remove from favorites"
+                  onClick={() => unfavorite(f)}
                 >
-                  ✕
+                  ★
                 </button>
               </li>
             ))}
           </ul>
-          <p className="hint muted">This list is kept only in this browser.</p>
-        </section>
-      )}
+        ) : (
+          <p className="card empty-favorites muted">
+            Events you create show up here. To add an event someone shared with you, open it and tap ☆ next to its
+            name.
+          </p>
+        )}
+        <p className="hint muted">Favorites are kept only in this browser. The server never stores your list.</p>
+      </section>
+      {toast && <Toast toast={toast} onDone={() => setToast(undefined)} />}
     </div>
   );
 }

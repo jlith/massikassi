@@ -12,8 +12,16 @@ export function EventHeader({
   event,
   mutate,
   onToast,
+  settled = false,
+  favorite,
+  onToggleFavorite,
 }: {
   event: MassikassiEvent;
+  /** Nobody owes anything (see settled.ts): shows a "Settled" badge under the title. */
+  settled?: boolean;
+  /** Whether this event is in this browser's favorites (front page list). */
+  favorite: boolean;
+  onToggleFavorite: () => void;
   mutate: Mutate;
   onToast: (message: string) => void;
 }) {
@@ -96,10 +104,27 @@ export function EventHeader({
           >
             ✎
           </button>
+          <button
+            className={favorite ? "icon-button favorite-star on" : "icon-button favorite-star"}
+            aria-pressed={favorite}
+            aria-label="Favorite"
+            title={favorite ? "Remove from favorites" : "Add to favorites"}
+            onClick={onToggleFavorite}
+          >
+            {favorite ? "★" : "☆"}
+          </button>
         </h1>
       )}
-      <p className="muted small-text">
-        Created by {event.createdBy} on {formatDate(event.created)}
+      <p className="muted small-text event-meta">
+        {settled && <span className="settled-badge">
+            <span className="settled-badge-check" aria-hidden="true">
+              ✓
+            </span>
+            Settled
+          </span>}
+        <span>
+          Created by {event.createdBy} on {formatDate(event.created)}
+        </span>
       </p>
     </header>
   );

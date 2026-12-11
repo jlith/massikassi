@@ -1,6 +1,6 @@
 /**
  * Per-IP limits for the anonymous endpoints that cost something: creating
- * events and sending email.
+ * events, sending email and the front page's status check.
  *
  * Counters live in Cosmos DB (container "ratelimits", one small document per
  * IP, action and time window) so that every Function instance sees the same
@@ -36,6 +36,10 @@ export const limits = {
     { name: "create-day", max: envNumber("RATE_LIMIT_CREATE_PER_DAY", 30), windowSeconds: DAY },
   ],
   email: (): Limit[] => [{ name: "email-day", max: envNumber("RATE_LIMIT_EMAIL_PER_DAY", 3), windowSeconds: DAY }],
+  /** The front page's settled check for favorites: one request reads up to STATUS_MAX_CODES events. */
+  status: (): Limit[] => [
+    { name: "status-hour", max: envNumber("RATE_LIMIT_STATUS_PER_HOUR", 120), windowSeconds: HOUR },
+  ],
   /** Across all IPs: a ceiling on email in case many addresses are used at once. */
   emailGlobal: (): Limit[] => [
     { name: "email-all-day", max: envNumber("RATE_LIMIT_EMAIL_GLOBAL_PER_DAY", 200), windowSeconds: DAY },

@@ -421,3 +421,44 @@ describe("mark paid", () => {
     expect(res.body.payments[0].settlement).toBeUndefined();
   });
 });
+
+describe("event status for the front page", () => {
+  it("returns name and settled for known events and skips unknown or malformed codes", async () => {
+    const other = (await call("POST", "events", { name: "Other", creatorName: "Anna" })).body as MassikassiEvent;
+    const res = await call("POST", "status", { codes: [event.id, other.id, "A".repeat(22), "bad", 7, event.id] });
+    expect(res.status).toBe(200);
+    expect(res.body.events).toEqual([
+      { code: event.id, name: "Cabin trip", settled: false },
+      { code: other.id, name: "Other", settled: false },
+    ]);
+  });
+
+  it("reports settled once every debt is marked paid", async () => {
+    const all = event.participants.map((p) => p.id);
+    event = (await call("POST", `events/${event.id}/payments`, { description: "Food", amount: "30", payerIds: [id("Liisa")], sharerIds: all })).body;
+    let status = (await call("POST", "status", { codes: [event.id] })).body.events[0];
+    expect(status.settled).toBe(false);
+    for (const t of settle(event).transfers) {
+      event = (
+        await call("POST", `events/${event.id}/payments`, {
+          description: "Paid back",
+          amount: String(t.amount / 100),
+          payerIds: [id(t.from)],
+          sharerIds: [id(t.to)],
+          settlement: true,
+        })
+      ).body;
+    }
+    status = (await call("POST", "status", { codes: [event.id] })).body.events[0];
+    expect(status.settled).toBe(true);
+  });
+
+  it("refuses too many codes and is rate limited per network", async () => {
+    const tooMany = Array.from({ length: 51 }, (_, i) => String(i).padStart(22, "A"));
+    expect((await call("POST", "status", { codes: tooMany })).status).toBe(400);
+    expect((await call("POST", "status", {})).status).toBe(400);
+    const ask = () => call("POST", "status", { codes: [event.id] }, { "x-forwarded-for": "203.0.113.9" });
+    for (let i = 0; i < 120; i++) expect((await ask()).status).toBe(200);
+    expect((await ask()).status).toBe(429);
+  });
+});
