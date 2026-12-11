@@ -15,6 +15,7 @@ export const THEMES = [
   { id: "comic", name: "Comic", description: "Greyscale ink and halftone dots" },
   { id: "tome", name: "Wizard's tome", description: "Spellbook pages, potions and a watchful owl" },
   { id: "rogue", name: "Roguelike", description: "ASCII dungeon, monsters in the corners" },
+  { id: "glass", name: "Glass", description: "Frosted glass on drifting pastel light" },
 ] as const;
 
 export type Theme = (typeof THEMES)[number]["id"];
@@ -27,12 +28,14 @@ const THEME_COLOR: Record<Theme, string> = {
   comic: "#141414",
   tome: "#1d1240",
   rogue: "#000000",
+  glass: "#ece6fb",
 };
 
 const LAZY: Partial<Record<Theme, () => Promise<unknown>>> = {
   blueberry: () => import("./themes/blueberry.css"),
   tome: () => import("./themes/tome.css"),
   rogue: () => import("./themes/rogue.css"),
+  glass: () => import("./themes/glass.css"),
 };
 
 const isTheme = (value: string | undefined): value is Theme => THEMES.some((t) => t.id === value);

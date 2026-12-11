@@ -325,3 +325,11 @@
   padding-left: 0.4rem;
   padding-right: 0.4rem;
 }
+
+/* The monospace theme descriptions are wide: keep the menu on screen and let them wrap */
+:root[data-theme="rogue"] .locale-menu {
+  width: min(34rem, calc(100vw - 2rem));
+}
+:root[data-theme="rogue"] .theme-option-text span {
+  white-space: normal;
+}
