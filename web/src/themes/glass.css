@@ -266,10 +266,24 @@
   background: var(--surface);
   border-color: var(--edge);
 }
-:root[data-theme="glass"] .toggle.on,
+/* Chosen payer: the iridescent pill with a tick, so it can't be missed */
+:root[data-theme="glass"] .toggle.on {
+  background: var(--iris);
+  border-color: rgb(255 255 255 / 80%);
+  color: #231c48;
+  box-shadow: 0 6px 18px -6px var(--glow), 0 0 0 2px var(--brand), inset 0 1px 0 rgb(255 255 255 / 75%);
+}
+:root[data-theme="glass"] .toggle.on .toggle-name::before {
+  content: "✓ ";
+  font-weight: 800;
+}
+:root[data-theme="glass"] .toggle.on .toggle-share {
+  color: #3d3466;
+}
+/* Shared by: a clearer lavender fill than the unselected rows */
 :root[data-theme="glass"] .share.on .share-name {
-  background: var(--brand-soft);
-  border-color: color-mix(in srgb, var(--brand) 55%, transparent);
+  background: color-mix(in srgb, var(--brand) 22%, transparent);
+  border-color: var(--brand);
   color: var(--text);
 }
 
