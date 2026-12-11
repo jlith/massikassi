@@ -12,8 +12,11 @@ export function EventHeader({
   event,
   mutate,
   onToast,
+  settled = false,
 }: {
   event: MassikassiEvent;
+  /** Nobody owes anything (see settled.ts): shows a "Settled" badge under the title. */
+  settled?: boolean;
   mutate: Mutate;
   onToast: (message: string) => void;
 }) {
@@ -98,8 +101,16 @@ export function EventHeader({
           </button>
         </h1>
       )}
-      <p className="muted small-text">
-        Created by {event.createdBy} on {formatDate(event.created)}
+      <p className="muted small-text event-meta">
+        {settled && <span className="settled-badge">
+            <span className="settled-badge-check" aria-hidden="true">
+              ✓{" "}
+            </span>
+            Settled
+          </span>}
+        <span>
+          Created by {event.createdBy} on {formatDate(event.created)}
+        </span>
       </p>
     </header>
   );

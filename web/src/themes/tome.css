@@ -422,3 +422,65 @@
     margin-right: 4px;
   }
 }
+
+/* Settled: the quest is complete. A gold-sealed scroll in place of the settle-up list */
+:root[data-theme="tome"] .settled-banner {
+  padding: 1.5rem 1rem 1.25rem;
+  background:
+    url("./tome/star.svg") 18% 22px / 14px 14px no-repeat,
+    url("./tome/tiny.svg") 26% 52px / 6px 6px no-repeat,
+    url("./tome/star.svg") 82% 30px / 12px 12px no-repeat,
+    url("./tome/tiny.svg") 74% 14px / 6px 6px no-repeat,
+    url("./tome/corner-tl.svg") 6px 6px / 20px 14px no-repeat,
+    url("./tome/corner-tr.svg") calc(100% - 6px) 6px / 14px 20px no-repeat,
+    url("./tome/corner-br.svg") calc(100% - 6px) calc(100% - 6px) / 20px 14px no-repeat,
+    url("./tome/corner-bl.svg") 6px calc(100% - 6px) / 14px 20px no-repeat,
+    radial-gradient(80% 70% at 50% 30%, #fff8dc, var(--surface));
+  box-shadow: 0 0 0 4px var(--gold2), 0 0 0 5px #2b1a4f, 0 0 26px #f2c14e88;
+}
+:root[data-theme="tome"] .settled-title {
+  color: var(--violet);
+  font-style: italic;
+  font-size: 1.6rem;
+  font-weight: 700;
+}
+/* The check becomes a gold wax seal */
+:root[data-theme="tome"] .settled-check {
+  width: 54px;
+  height: 54px;
+  background: radial-gradient(circle at 35% 30%, #ffe9a0, var(--gold2) 55%, #b8862a);
+  color: var(--violet);
+  border: 3px solid #a2793a;
+  box-shadow: 0 0 0 3px var(--violet);
+  font-style: normal;
+}
+:root[data-theme="tome"] .settled-kicker {
+  display: block;
+  font-size: 0.8rem;
+  font-style: normal;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #a2793a;
+  margin-top: 0.2rem;
+}
+:root[data-theme="tome"] .settled-text {
+  color: var(--ink);
+  font-style: italic;
+}
+:root[data-theme="tome"] .settled-badge {
+  background: var(--violet);
+  color: var(--gold);
+  border: 1px solid var(--gold);
+  font-style: normal;
+}
+:root[data-theme="tome"] .settled-badge::before {
+  content: "";
+  width: 11px;
+  height: 11px;
+  margin-right: 4px;
+  background: url("./tome/star.svg") center / contain no-repeat;
+  image-rendering: pixelated;
+}
+:root[data-theme="tome"] .settled-badge-check {
+  display: none;
+}

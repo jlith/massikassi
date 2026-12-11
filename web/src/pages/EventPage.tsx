@@ -6,6 +6,7 @@ import { api, ApiError } from "../api";
 import { ChangeLog } from "../components/ChangeLog";
 import { BalancesView } from "../components/BalancesView";
 import { EventHeader } from "../components/EventHeader";
+import { isSettled } from "../settled";
 import { ExpenseList } from "../components/ExpenseList";
 import { ExpenseSheet } from "../components/ExpenseSheet";
 import { SettleSheet, type Settling } from "../components/SettleSheet";
@@ -186,7 +187,7 @@ export function EventPage({ code }: { code: string }) {
 
   return (
     <div className="page event">
-      <EventHeader event={event} mutate={mutate} onToast={setToast} />
+      <EventHeader event={event} mutate={mutate} onToast={setToast} settled={isSettled(event, resolution)} />
 
       <nav className="tabs" role="tablist" aria-label="Event" onKeyDown={moveTab}>
         {TABS.map(([id, label]) => (
