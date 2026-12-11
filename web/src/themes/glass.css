@@ -27,6 +27,8 @@
   --edge: rgb(255 255 255 / 85%);
   --glass-strong: rgb(255 255 255 / 66%);
   --iris: linear-gradient(120deg, #c9b8ff 0%, #f8b4d9 50%, #ffd3a8 100%);
+  /* The same, see-through: for things that float over the list on phones */
+  --iris-glass: linear-gradient(120deg, rgb(201 184 255 / 70%) 0%, rgb(248 180 217 / 70%) 50%, rgb(255 211 168 / 70%) 100%);
   --glow: rgb(214 140 220 / 40%);
   --radius: 22px;
   --shadow: 0 10px 30px -12px rgb(80 60 170 / 22%), inset 0 1px 0 var(--edge);
@@ -67,6 +69,8 @@
     --blob-4: #3b82f6;
     --blob-5: #f59e0b;
     --blob-alpha: 38%;
+    /* Pastel at 70% over a dark page turns muddy: keep more of it */
+    --iris-glass: linear-gradient(120deg, rgb(201 184 255 / 88%) 0%, rgb(248 180 217 / 88%) 50%, rgb(255 211 168 / 88%) 100%);
     color-scheme: dark;
   }
 }
@@ -163,7 +167,7 @@
   margin: 0.75rem 0 0;
   padding: 0.3rem;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--surface-solid) 55%, transparent);
+  background: color-mix(in srgb, var(--surface-solid) 45%, transparent);
   border: 1px solid var(--edge);
   box-shadow: var(--shadow);
 }
@@ -208,9 +212,14 @@
 :root[data-theme="glass"] .icon-button:active {
   transform: scale(0.96);
 }
+:root[data-theme="glass"] .tab[aria-selected="true"] {
+  background: var(--iris-glass);
+}
+/* The add button floats over the list: tinted glass, so the rows show through it */
 :root[data-theme="glass"] .fab {
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
+  background: var(--iris-glass);
+  -webkit-backdrop-filter: blur(14px) saturate(170%);
+  backdrop-filter: blur(14px) saturate(170%);
   box-shadow: 0 12px 32px -6px var(--glow), 0 0 0 4px rgb(255 255 255 / 28%), inset 0 1px 0 rgb(255 255 255 / 80%);
 }
 
