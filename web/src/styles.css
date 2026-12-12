@@ -942,10 +942,6 @@ button.row {
   background: linear-gradient(135deg, #0f766e 50%, #e3f3f1 50%);
 }
 
-.theme-swatch.blueberry {
-  background: linear-gradient(135deg, #3a46b8 50%, #e6e8fb 50%);
-}
-
 /* A gold star on a night sky */
 .theme-swatch.tome {
   border: 2px solid #ffe9a0;
