@@ -1,6 +1,6 @@
 /*
  * Glass: frosted panels floating over slowly drifting pastel light. Follows light and dark mode.
- * Loaded only when the theme is chosen (see theme.ts).
+ * The default theme: bundled with the main stylesheet (see main.tsx and theme.ts).
  *
  * Perf (see the Safari notes from PR 15):
  * - The background blobs are plain gradients on one fixed layer that moves with transform only,
@@ -10,7 +10,7 @@
  *   them is only the soft blob layer, where a blur would look the same as a translucent fill.
  *
  * Font: Outfit (SIL OFL, src/fonts/OFL-Outfit.txt), one variable file per script range, self-hosted
- * like the Comic fonts. Downloaded only with this theme; latin-ext only if such letters show up.
+ * like the Comic fonts. Downloaded only while this theme is on; latin-ext only if such letters show up.
  */
 
 @font-face {
