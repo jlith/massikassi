@@ -73,6 +73,8 @@ COSMOS_ENDPOINT=http://localhost:8081 npm test   # also runs the Cosmos DB tests
 npm run typecheck
 ```
 
+GitHub Actions runs `npm test` before every deployment, both for pull request previews and for `master`. If a test fails, nothing is deployed. The Cosmos DB tests are skipped there, because they need the emulator.
+
 ## The cost-sharing algorithms
 
 The way payments are divided and debts are settled has been fine-tuned over time. **Don't change the results without the product owner's approval.**
